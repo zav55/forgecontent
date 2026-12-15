@@ -26,11 +26,15 @@ Forge Content makes ready-to-post Instagram images (and later short reels) every
 | Notes for the agent | Free text, anything Zav wants it to know: tone, topics to avoid, words to use, example lines |
 
 ## 2. Daily agent (scheduled, early morning)
-1. **Research** — only the reference profiles set for that page. If a reference stops posting for 2+ weeks or its engagement drops hard, the agent flags it on the page so Zav can swap it (it does not replace it itself). Apify pulls latest posts from reference profiles. Runs every 2–3 days per profile to keep cost low. Ranks posts by engagement relative to follower count.
-2. **Read quotes** — Gemini (vision) reads the quote text from the post image; caption text used when the quote is in the caption.
+1. **Research** — only the reference profiles set for that page. Data source, cheapest first:
+   - **Instagram: official Business Discovery API (free).** Returns another professional account's followers, and its posts with captions, likes, comments, views and image URLs. Uses the page's own connected token (200 calls/hour per token; a page needs ~3 calls/day). Same call checks commenters (followers, bio) for the message queue.
+   - **Fallback: ScrapeCreators API** (paid per request, cached results free) only for references that are personal accounts, or for TikTok/YouTube later. Its open-source skills (MIT, github.com/ScrapeCreators/social-media-research-skills) are used as the recipe for outlier-post finding.
+   - **Never:** Instaloader or any logged-in scraper on our servers or outreach accounts (blocked IPs, account bans).
+    If a reference stops posting for 2+ weeks or its engagement drops hard, the agent flags it on the page so Zav can swap it (it does not replace it itself). Apify pulls latest posts from reference profiles. Runs every 2–3 days per profile to keep cost low. Ranks posts by engagement relative to follower count.
+2. **Read quotes** — Gemini Flash (vision; Gemini runs all agent text work) reads the quote text from the post image; caption text used when the quote is in the caption.
 3. **Pick + write**
    - Copied: best-performing quotes, stored with the original author for the credit line.
-   - Original: new lines written in the page's theme (Claude Haiku), based on topics/angles that perform.
+   - Original: new lines written in the page's theme (Gemini Flash), based on topics/angles that perform.
    - Quote bank prevents repeats: never the same quote twice, never the same quote on two pages.
 4. **Make** — quote cards are drawn by the app from the template (free). Gemini image posts generated with the user's Gemini API key and saved to storage.
 5. **Caption** — short caption + hashtags in the page's style.
