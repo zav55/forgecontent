@@ -31,11 +31,11 @@ Forge Content makes ready-to-post Instagram images (and later short reels) every
    - **Fallback: ScrapeCreators API** (paid per request, cached results free) only for references that are personal accounts, or for TikTok/YouTube later. Its open-source skills (MIT, github.com/ScrapeCreators/social-media-research-skills) are used as the recipe for outlier-post finding.
    - **Trend radar (weekly, per niche):** last30days skill (MIT) on its free sources (Reddit, YouTube via yt-dlp, Hacker News, etc.) to spot topics rising in the niche. Topic research only — it does not pull a given account's top posts.
    - **Never:** Instaloader or any logged-in scraper on our servers or outreach accounts (blocked IPs, account bans).
-    If a reference stops posting for 2+ weeks or its engagement drops hard, the agent flags it on the page so Zav can swap it (it does not replace it itself). Apify pulls latest posts from reference profiles. Runs every 2–3 days per profile to keep cost low. Ranks posts by engagement relative to follower count.
-2. **Read quotes** — Gemini Flash (vision; Gemini runs all agent text work) reads the quote text from the post image; caption text used when the quote is in the caption.
+    If a reference stops posting for 2+ weeks or its engagement drops hard, the agent flags it on the page so Zav can swap it (it does not replace it itself). Pulls latest posts from reference profiles. Runs every 2–3 days per profile to keep cost low. Ranks posts by engagement relative to follower count.
+2. **Read quotes** — Gemini Flash-Lite (vision) on the user's own free Gemini key; Claude Haiku 5.5 as automatic fallback when the free limit runs out reads the quote text from the post image; caption text used when the quote is in the caption.
 3. **Pick + write**
    - Copied: best-performing quotes, stored with the original author for the credit line.
-   - Original: new lines written in the page's theme (Gemini Flash), based on topics/angles that perform.
+   - Original: new lines written in the page's theme (Gemini Flash-Lite on the user's key, Haiku 5.5 fallback), based on topics/angles that perform.
    - Quote bank prevents repeats: never the same quote twice, never the same quote on two pages.
 4. **Make** — quote cards are drawn by the app from the template (free). Gemini image posts generated with the user's Gemini API key and saved to storage.
 5. **Caption** — short caption + hashtags in the page's style.
@@ -126,3 +126,31 @@ First run (~5 min): paste Gemini key → Connect Instagram (name/handle/picture 
 - Hourly: new comments → free check → Queue
 - Sunday: weekly report + next week's posts to approve in one go
 - Nothing posts without approval.
+
+## Models and cost (decided)
+- Text + reading quotes: Gemini Flash-Lite on each user's OWN free Gemini key (500 requests/day covers ~30 pages). Automatic fallback: Claude Haiku 5.5. Never rely on free tiers alone.
+- Quote cards + reels: drawn by the app, free. No Canva.
+- Gemini image posts: OFF by default; a page turns them on only with the user's own key (paid per image).
+- Research: Instagram's official Business Discovery API (free); ScrapeCreators only as backup.
+- Fixed cost: Supabase Pro (~$25/month) + a few dollars of Haiku fallback.
+- FreeLLMAPI is NOT used (personal use only, must not be exposed publicly).
+
+## Feature roadmap (all agreed ideas)
+| # | Feature | When |
+|---|---|---|
+| 1 | **Commenters → message queue:** free official-API check first (followers, bio, posted recently), only passing creators get an AI DM draft; daily cap per page (e.g. 30); queue, not Pipeline; DMs sent by hand | Right after launch |
+| 2 | **One-tap morning approval** on the phone for all pages | Launch |
+| 3 | **Agent learns from your own results:** reach, saves, shares per post → does more of what works; weekly report (best, worst, what's changing) | Launch (basic tracking), learning after |
+| 4 | **Account safety guard:** copied-vs-original meter (launch), slow ramp for new pages, alert on sudden reach drop | Launch (meter), rest after |
+| 5 | **Plan the whole week:** Sunday batch of 7 days, approve in one sitting on a calendar | Right after launch |
+| 6 | **Carousel posts:** "5 lessons from…" slides in the same plain style | After launch |
+| 7 | **Trend alert:** topic rising across several reference accounts → priority posts | Later |
+| 8 | **Link page per Instagram page** with tracking: visits and sign-ups to the Whop community per page | Right after launch |
+| 9 | **Proven templates from the whole community** (shared without names) | After 50+ members |
+| 10 | **Strong pages post more:** reach above its 2-week average → 2 posts/day and the best quotes first; back to 1 when reach drops | Launch |
+| 11 | **Shared research cache:** a reference account used by many members is pulled once and reused | Launch |
+| 12 | **Members bring their own Gemini key** | Launch |
+| 13 | **Best time to post per page** from its own insights; auto-posting uses it | After launch |
+| 14 | **Starter kit for new pages:** 3 pinned posts + a bio so the page looks real before its first DM | After launch |
+
+Dropped: running creators' daily content as part of a deal (Forge only helps creators with monetization).
