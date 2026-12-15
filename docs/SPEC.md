@@ -105,3 +105,24 @@ Samples: `design/` · Template: `templates/card.html`
 - Exact Apify and Gemini prices — check during build.
 - Real handles and avatars for the 5 pages.
 - Reference profile list per page.
+
+## App screens (v1)
+Bottom nav (phone): Today · Queue · Research · Insights · Pages. Settings under the profile picture. Every action in 1–3 taps.
+
+1. **Today (home)** — "Today: N posts ready · N need you" + Approve all. One card per post: image, caption, status (Ready / Scheduled / Posted / Post by hand). Buttons: Approve · Edit text · New one · Download · Copy caption. Reels marked "Post by hand + add a sound" with Download reel.
+2. **Queue** — creators found from comments: picture, followers, engagement, last post date, which post they commented on, ready DM. Buttons: Copy DM & open Instagram · Mark sent · Skip · Save to ForgeOS. Counter "found / sent today". No Send button — sending is always by hand.
+3. **Research** — pick a page: top posts, what's working, quote bank, trend alert. Buttons: Use this quote · Write one like this · Refresh.
+4. **Insights** — per page: reach this week, best/worst post, copied-vs-original meter, health dot; weekly report; cost meter.
+5. **Pages** — list with health dots + Add page. Page tabs: Setup (name, handle, picture, theme, agent notes, fonts, card look) · References (add, quiet-account flags) · Schedule (posts/day, times, auto-post, reels by hand/auto, copy ratio) · Connect (Connect Instagram).
+6. **Settings** — Gemini key, connected accounts, morning notification time, plan.
+
+First run (~5 min): paste Gemini key → Connect Instagram (name/handle/picture auto-fill) → add 5 references → "Make my first posts".
+
+## Daily automation (user's timezone)
+- 2 AM research refresh (each reference every 2–3 days, free API)
+- 4 AM pick/write quotes, render cards + reels, captions → Today
+- 8 AM one notification: "N posts ready — approve?"
+- Posting times: approved images auto-post (official API); reels wait for posting by hand
+- Hourly: new comments → free check → Queue
+- Sunday: weekly report + next week's posts to approve in one go
+- Nothing posts without approval.
