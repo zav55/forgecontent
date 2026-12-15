@@ -1,0 +1,95 @@
+# Forge Content — Product Spec
+
+Status: planning done, build starting (Dec 15, 2026). Part of the Forge community launch (~Dec 29, 2026).
+
+## One line
+Forge Content makes ready-to-post Instagram images (and later short reels) every day for each page you run. You open it, download, copy the caption, post. About 2 minutes per page.
+
+## Who uses it
+- Zav first: his outreach pages (5 now, up to 20): Audience to Income, Side Hustle Files, AI Tool Drop, Wealth Discipline, Built From Zero.
+- Then every Forge community member, for their own pages. Each user sees only their own pages and posts.
+
+## 1. Page setup (once per account)
+| Field | Notes |
+|---|---|
+| Name | Shown on the card, e.g. "Built From Zero" |
+| Handle | Shown under the name, e.g. @builtfromzero |
+| Profile picture / logo | Uploaded square image. Replaces the initials circle. No blue tick unless the page is really verified. |
+| Theme | What the page posts about, in plain words |
+| Reference profiles | 5–10 Instagram accounts to study (e.g. Raj Shamani + smaller pages in the niche) |
+| Posts per day | Default 1 |
+| Copied vs original | Default 50/50. Copied quotes must stay at or under half (see Rules). |
+| Gemini image posts per week | Default 2 |
+| Caption style + hashtag set | Short caption, page-specific hashtags |
+
+## 2. Daily agent (scheduled, early morning)
+1. **Research** — Apify pulls latest posts from reference profiles. Runs every 2–3 days per profile to keep cost low. Ranks posts by engagement relative to follower count.
+2. **Read quotes** — Gemini (vision) reads the quote text from the post image; caption text used when the quote is in the caption.
+3. **Pick + write**
+   - Copied: best-performing quotes, stored with the original author for the credit line.
+   - Original: new lines written in the page's theme (Claude Haiku), based on topics/angles that perform.
+   - Quote bank prevents repeats: never the same quote twice, never the same quote on two pages.
+4. **Make** — quote cards are drawn by the app from the template (free). Gemini image posts generated with the user's Gemini API key and saved to storage.
+5. **Caption** — short caption + hashtags in the page's style.
+
+## 3. "Today's posts" screen
+- One section per page: image, caption, hashtags.
+- Buttons: Approve & schedule · Download · Copy caption · Edit text · Make a new one · Mark as posted.
+
+## 3b. Auto-posting (official API only)
+- Approved posts are published at the page's chosen time through Instagram's official Content Publishing API (Graph API) — the same route Buffer/Later use.
+- Needs: each page is a Business or Creator account linked to a Facebook Page; a Meta developer app with the content-publish permission; the image at a public URL (Supabase storage).
+- Zav's own pages: app in development mode with his accounts as testers — works without Meta review.
+- Community members connecting their own pages: needs Meta App Review first. Until approved, members download and post by hand (or connect a scheduler like Postiz/Buffer).
+- Zav approves each day's posts before they go out (one tap per page). No posting without approval.
+- NEVER use unofficial login bots or anything that logs in with a password — that is what gets accounts banned.
+
+## 4. Card design (locked)
+Tweet-style card, like Raj Shamani's posts:
+- 1080×1350 (4:5), pure black background
+- Profile picture (circle), name (bold white), handle (grey)
+- Quote in plain white text, left aligned, Inter
+- Copied quotes: credit in the bottom-right corner, grey: "— Author Name"
+- No blue tick, no logos of other people, no other people's photos
+
+Samples: `design/` · Template: `templates/card.html`
+
+## 5. Gemini image posts
+- Style like illustrated quote posts (bold title, illustration, strong colour).
+- Illustrations, objects and scenes only. No real people's faces or photos.
+
+## 6. Videos (after images work)
+- Same quote card turned into a 7–10s reel, text appears line by line.
+- Music is added inside Instagram when posting, never baked into the file.
+- AI video (Higgsfield) later, uses credits.
+
+## Rules (do / don't)
+- DO credit every copied quote in the corner. DON'T post a copied quote without the author's name.
+- DO keep copied quotes at or under half of a page's posts. DON'T let a page post only reposts — Instagram's April 2026 update removes aggregator accounts (mostly reposts in a 30-day window) from Explore and recommendations.
+- DO auto-post only through the official Instagram API, after approval. DON'T use unofficial bots or password logins to post.
+- DO keep keys (Gemini, Apify, Anthropic) as Supabase secrets. DON'T put keys in code or chat.
+- DO use illustrations in Gemini images. DON'T use real faces.
+- DON'T add a blue tick to any card.
+
+## What's needed
+- From Zav: each page's name, handle, profile picture; 5–10 reference profiles per page.
+- Keys: Gemini API key (new), Apify + Anthropic (already used in ForgeOS). All as Supabase secrets.
+- Meta developer app (planned earlier for the IG reply-alert app) with content publishing; pages switched to Business/Creator and linked to Facebook Pages.
+- Tech: Supabase (same project as ForgeOS so community logins work), Vercel hosting, a daily scheduled function, storage bucket for images.
+
+## Data (draft)
+- `content_accounts` — user_id, name, handle, avatar_url, theme, settings (posts/day, copy ratio, gemini/week, caption style, hashtags)
+- `content_sources` — account_id, instagram handle, last_scanned_at
+- `quote_bank` — text, author (null = original), source_post_url, score, used_on (account, date)
+- `content_posts` — account_id, date, type (card | gemini), quote_id, image_url, caption, hashtags, status (ready | posted)
+
+## Build plan (~2 days)
+- Day 1: page setup, card maker, "Today's posts" screen (works with hand-typed quotes).
+- Day 2: daily agent (research, read quotes, write, caption) + Gemini image posts.
+- Day 3: auto-posting through the official API for Zav's pages (Meta app setup, connect pages, schedule).
+- After launch-critical tools: reels.
+
+## Open items
+- Exact Apify and Gemini prices — check during build.
+- Real handles and avatars for the 5 pages.
+- Reference profile list per page.

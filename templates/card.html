@@ -1,0 +1,19 @@
+<!doctype html>
+<!-- Forge Content quote card. 1080x1350. Replace {{...}} values. Leave {{credit}} empty for original quotes. -->
+<html><head><meta charset="utf-8"><style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{width:1080px;height:1350px;background:#000;font-family:Inter,Helvetica,Arial,sans-serif;display:flex;align-items:center;padding:0 110px;position:relative}
+.top{display:flex;align-items:center;gap:30px;margin-bottom:44px}
+.av{width:118px;height:118px;border-radius:50%;object-fit:cover}
+.n{color:#fff;font-weight:700;font-size:44px}
+.h{color:#8b8b8b;font-size:36px;margin-top:4px}
+.q{color:#fff;font-size:52px;line-height:1.36}
+.cr{position:absolute;right:80px;bottom:70px;color:#6f6f6f;font-size:30px}
+.cr:empty{display:none}
+</style></head><body>
+<div>
+  <div class="top"><img class="av" src="{{avatar_url}}"><div><div class="n">{{name}}</div><div class="h">{{handle}}</div></div></div>
+  <div class="q">{{quote}}</div>
+</div>
+<div class="cr">{{credit}}</div>
+</body></html>
