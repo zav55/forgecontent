@@ -16,14 +16,17 @@ Forge Content makes ready-to-post Instagram images (and later short reels) every
 | Handle | Shown under the name, e.g. @builtfromzero |
 | Profile picture / logo | Uploaded square image. Replaces the initials circle. No blue tick unless the page is really verified. |
 | Theme | What the page posts about, in plain words |
-| Reference profiles | 5–10 Instagram accounts to study (e.g. Raj Shamani + smaller pages in the niche) |
+| Reference profiles | Chosen by Zav per page: accounts that are active, performing well and posting the same kind of content. The agent studies ONLY these — it never goes looking for other accounts on its own. |
 | Posts per day | Default 1 |
 | Copied vs original | Default 50/50. Copied quotes must stay at or under half (see Rules). |
 | Gemini image posts per week | Default 2 |
 | Caption style + hashtag set | Short caption, page-specific hashtags |
+| Fonts | Per page: pick a Google Font or upload a font file (.ttf/.otf) for the name and the quote |
+| Card look | Per page: background colour, text colour, quote size (defaults: black, white, Inter) |
+| Notes for the agent | Free text, anything Zav wants it to know: tone, topics to avoid, words to use, example lines |
 
 ## 2. Daily agent (scheduled, early morning)
-1. **Research** — Apify pulls latest posts from reference profiles. Runs every 2–3 days per profile to keep cost low. Ranks posts by engagement relative to follower count.
+1. **Research** — only the reference profiles set for that page. If a reference stops posting for 2+ weeks or its engagement drops hard, the agent flags it on the page so Zav can swap it (it does not replace it itself). Apify pulls latest posts from reference profiles. Runs every 2–3 days per profile to keep cost low. Ranks posts by engagement relative to follower count.
 2. **Read quotes** — Gemini (vision) reads the quote text from the post image; caption text used when the quote is in the caption.
 3. **Pick + write**
    - Copied: best-performing quotes, stored with the original author for the credit line.
