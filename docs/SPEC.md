@@ -58,10 +58,14 @@ Samples: `design/` · Template: `templates/card.html`
 - Style like illustrated quote posts (bold title, illustration, strong colour).
 - Illustrations, objects and scenes only. No real people's faces or photos.
 
-## 6. Videos (after images work)
-- Same quote card turned into a 7–10s reel, text appears line by line.
-- Music is added inside Instagram when posting, never baked into the file.
-- AI video (Higgsfield) later, uses credits.
+## 6. Reels (image as reel, like Raj Shamani)
+- Each quote card is also exported as a reel: the same still card, 7 seconds, 1080x1920 (9:16). The 4:5 card sits on black, so it looks seamless, and the credit stays above the area Instagram's buttons cover.
+- Free to make (ffmpeg, no AI). Sample: `design/reel-sample.mp4`.
+- Music: Instagram's music library can only be added inside the app.
+  - Posted by hand: add a trending sound in Instagram (better reach).
+  - Auto-posted through the API: no Instagram library music, so either silent or a royalty-free track baked in.
+  - Default: images auto-post; reels are queued for posting by hand with a trending sound. Switchable per page.
+- Later: text appearing line by line, AI video (Higgsfield, uses credits).
 
 ## Rules (do / don't)
 - DO credit every copied quote in the corner. DON'T post a copied quote without the author's name.
