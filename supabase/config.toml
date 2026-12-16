@@ -15,3 +15,7 @@ static_files = ["./functions/_shared/fc_assets/*"]
 # Facebook Login redirects the browser here (no JWT); the signed state proves who started the connect.
 [functions.fc_ig_callback]
 verify_jwt = false
+
+# Public link page (bio link): no sign-in.
+[functions.fc_link]
+verify_jwt = false
