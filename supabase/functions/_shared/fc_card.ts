@@ -13,12 +13,25 @@ export type PageLook = {
   name_font: FontSetting; quote_font: FontSetting;
 };
 
-const asset = (f: string) => new URL(`./fc_assets/${f}`, import.meta.url);
+// Bundled with the CLI deploy (static_files); a deploy without them fetches the same pinned files.
+const FALLBACK: Record<string, string> = {
+  "resvg.wasm": "https://cdn.jsdelivr.net/npm/@resvg/resvg-wasm@2.6.2/index_bg.wasm",
+  "Inter-Regular.ttf": "https://fonts.gstatic.com/s/inter/v21/UcCO3FwrK3iLTeHuS_nVMrMxCp50SjIw2boKoduKmMEVuLyfMZg.ttf",
+  "Inter-Bold.ttf": "https://fonts.gstatic.com/s/inter/v21/UcCO3FwrK3iLTeHuS_nVMrMxCp50SjIw2boKoduKmMEVuFuYMZg.ttf",
+};
+async function asset(f: string): Promise<Uint8Array> {
+  try { return await Deno.readFile(new URL(`./fc_assets/${f}`, import.meta.url)); }
+  catch (_) {
+    const r = await fetch(FALLBACK[f]);
+    if (!r.ok) throw new Error(`asset ${f} unavailable`);
+    return new Uint8Array(await r.arrayBuffer());
+  }
+}
 let booted: Promise<Font[]> | null = null;
 function boot(): Promise<Font[]> {
   booted ??= (async () => {
-    await initWasm(await Deno.readFile(asset("resvg.wasm")));
-    const [regular, bold] = await Promise.all([Deno.readFile(asset("Inter-Regular.ttf")), Deno.readFile(asset("Inter-Bold.ttf"))]);
+    await initWasm(await asset("resvg.wasm"));
+    const [regular, bold] = await Promise.all([asset("Inter-Regular.ttf"), asset("Inter-Bold.ttf")]);
     return [
       { name: "Inter", data: regular.buffer as ArrayBuffer, weight: 400, style: "normal" },
       { name: "Inter", data: bold.buffer as ArrayBuffer, weight: 700, style: "normal" },

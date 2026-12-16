@@ -6,11 +6,12 @@ import { UserError } from "../_shared/fc_agent_core.ts";
 import { notifyMorning, pullStats, weeklyReport } from "../_shared/fc_insights.ts";
 import { makeCarousel, nextWeekDates, refreshTemplates, starterKit, weekPosts } from "../_shared/fc_roadmap.ts";
 import { admin } from "../_shared/fc_admin.ts";
+import { cronSecret } from "../_shared/fc_secrets.ts";
 
 const SELF = `${Deno.env.get("SUPABASE_URL")}/functions/v1/fc_agent`;
 declare const EdgeRuntime: { waitUntil(p: Promise<unknown>): void };
-const fireSelf = (body: Record<string, unknown>) =>
-  fetch(SELF, { method: "POST", headers: { "content-type": "application/json", "x-fc-cron": Deno.env.get("FC_CRON_SECRET") || "" }, body: JSON.stringify(body) })
+const fireSelf = async (body: Record<string, unknown>) =>
+  fetch(SELF, { method: "POST", headers: { "content-type": "application/json", "x-fc-cron": await cronSecret() }, body: JSON.stringify(body) })
     .then((r) => r.body?.cancel()).catch((e) => console.warn("fan-out failed", e.message));
 const addDays = (date: string, n: number) => new Date(Date.parse(date + "T00:00:00Z") + n * 86_400_000).toISOString().slice(0, 10);
 

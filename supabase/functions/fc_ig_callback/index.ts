@@ -1,9 +1,9 @@
 // Forge Content — fc_ig_callback: where Facebook Login sends the browser back after "Connect Instagram".
 // GET ?code&state → saves the connected Instagram accounts → redirects to the app (FC_APP_URL).
 import { finishConnect, readState } from "../_shared/fc_connect.ts";
+import { appUrl } from "../_shared/fc_secrets.ts";
 
-const APP = (Deno.env.get("FC_APP_URL") || "").replace(/\/+$/, "");
-const back = (hash: string) => new Response(null, { status: 302, headers: { location: `${APP}/#${hash}` } });
+const back = (hash: string) => new Response(null, { status: 302, headers: { location: `${appUrl()}/#${hash}` } });
 
 Deno.serve(async (req) => {
   const url = new URL(req.url);

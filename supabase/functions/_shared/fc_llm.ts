@@ -21,9 +21,8 @@ type Img = { mime: string; data: string };
 
 let anthropic: Anthropic | null = null;
 
-export async function logUsage(userId: string, provider: string, task: string, inTok = 0, outTok = 0, cost = 0) {
-  await admin.from("fc_usage").insert({ user_id: userId, provider, task, in_tokens: inTok, out_tokens: outTok, cost_usd: cost });
-}
+import { logUsage } from "./fc_usage.ts";
+export { logUsage };
 
 async function userGeminiKey(userId: string): Promise<{ key: string; blocked: boolean }> {
   const { data } = await admin.from("fc_settings").select("gemini_key_enc, gemini_blocked_until").eq("user_id", userId).maybeSingle();

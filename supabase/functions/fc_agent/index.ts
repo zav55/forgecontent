@@ -12,15 +12,15 @@ import { encrypt } from "../_shared/fc_crypto.ts";
 import { testGeminiKey } from "../_shared/fc_llm.ts";
 import { localParts, makeDay, newOne, researchPage, today, useQuote, UserError, writeLike } from "../_shared/fc_agent_core.ts";
 import { cronHooks, userActions } from "./hooks.ts";
+import { cronSecret } from "../_shared/fc_secrets.ts";
 
-const CRON_SECRET = Deno.env.get("FC_CRON_SECRET") || "";
 const SELF = `${Deno.env.get("SUPABASE_URL")}/functions/v1/fc_agent`;
 const uuid = (v: unknown) => (typeof v === "string" && /^[0-9a-f-]{36}$/i.test(v) ? v : null);
 
 declare const EdgeRuntime: { waitUntil(p: Promise<unknown>): void };
 
-function fire(body: Record<string, unknown>) {
-  return fetch(SELF, { method: "POST", headers: { "content-type": "application/json", "x-fc-cron": CRON_SECRET }, body: JSON.stringify(body) })
+async function fire(body: Record<string, unknown>) {
+  return fetch(SELF, { method: "POST", headers: { "content-type": "application/json", "x-fc-cron": await cronSecret() }, body: JSON.stringify(body) })
     .then((r) => r.body?.cancel()).catch((e) => console.warn("fan-out failed", e.message));
 }
 
@@ -108,7 +108,8 @@ Deno.serve(async (req) => {
   try {
     const cronHeader = req.headers.get("x-fc-cron");
     if (cronHeader) {
-      if (!CRON_SECRET || cronHeader !== CRON_SECRET) return json({ error: "forbidden" }, 403);
+      const expected = await cronSecret();
+      if (!expected || cronHeader !== expected) return json({ error: "forbidden" }, 403);
       return json(await cron(body) ?? { ok: true });
     }
     const who = await requireMember(req, admin);

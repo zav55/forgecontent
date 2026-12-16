@@ -2,7 +2,7 @@
 // Business Discovery (other professional accounts), Content Publishing, comments, insights.
 import { admin } from "./fc_admin.ts";
 import { decrypt } from "./fc_crypto.ts";
-import { logUsage } from "./fc_llm.ts";
+import { logUsage } from "./fc_usage.ts";
 
 export const GRAPH = `https://graph.facebook.com/${Deno.env.get("FC_GRAPH_VERSION") || "v24.0"}`;
 

@@ -1,9 +1,10 @@
 // Instagram connect (Facebook Login for Business). Official OAuth only: no passwords ever.
-// Secrets: FC_META_APP_ID, FC_META_APP_SECRET, FC_APP_URL (the Vercel address), FC_ENCRYPTION_KEY.
+// Secrets: FC_META_APP_ID, FC_META_APP_SECRET; FC_APP_URL and the encryption key have defaults (fc_secrets.ts).
 import { admin } from "./fc_admin.ts";
 import { encrypt } from "./fc_crypto.ts";
 import { GRAPH, graph } from "./fc_ig.ts";
-import { UserError } from "./fc_agent_core.ts";
+import { UserError } from "./fc_errors.ts";
+import { encryptionKey } from "./fc_secrets.ts";
 
 export const SCOPES = [
   "instagram_basic", "instagram_content_publish", "instagram_manage_comments", "instagram_manage_insights",
@@ -14,7 +15,7 @@ const REDIRECT = () => `${Deno.env.get("SUPABASE_URL")}/functions/v1/fc_ig_callb
 const enc = new TextEncoder();
 
 async function hmac(data: string) {
-  const key = await crypto.subtle.importKey("raw", enc.encode(`state:${Deno.env.get("FC_ENCRYPTION_KEY")}`), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const key = await crypto.subtle.importKey("raw", enc.encode(`state:${await encryptionKey()}`), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
   return btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.sign("HMAC", key, enc.encode(data))))).replace(/[+/=]/g, (c) => ({ "+": "-", "/": "_", "=": "" }[c]!));
 }
 
