@@ -7,6 +7,9 @@ import { SignIn } from "./screens/SignIn";
 import { Today } from "./screens/Today";
 import { Pages } from "./screens/Pages";
 import { Soon } from "./screens/Soon";
+import { Research } from "./screens/Research";
+import { Settings } from "./screens/Settings";
+import { syncTimezone } from "./lib/data";
 
 type Gate = { state: "loading" } | { state: "signed_out" } | { state: "no_access"; reason?: string } | { state: "ready"; email: string };
 export type Tab = "today" | "queue" | "research" | "insights" | "pages";
@@ -53,6 +56,7 @@ function Shell({ email, onSignOut }: { email: string; onSignOut: () => void }) {
   const [tab, setTab] = useState<Tab>("today");
   const [scrolled, setScrolled] = useState(false);
   const [settings, setSettings] = useState(false);
+  useEffect(() => { syncTimezone().catch(() => null); }, []);
   useEffect(() => {
     const on = () => setScrolled(window.scrollY > 4);
     window.addEventListener("scroll", on, { passive: true });
@@ -71,10 +75,10 @@ function Shell({ email, onSignOut }: { email: string; onSignOut: () => void }) {
       </header>
 
       <main className="main">
-        {tab === "today" && <Today key="today" goPages={() => go("pages")} />}
+        {tab === "today" && <Today key="today" goPages={() => go("pages")} openSettings={() => setSettings(true)} />}
         {tab === "pages" && <Pages key="pages" />}
         {tab === "queue" && <Soon key="queue" icon="queue" title="Queue" text="Creators who comment on your posts will show up here with a ready message to send by hand. Arrives in phase 3." />}
-        {tab === "research" && <Soon key="research" icon="research" title="Research" text="Top posts from your reference accounts, what's working and your quote bank. Arrives in phase 2." />}
+        {tab === "research" && <Research key="research" goPages={() => go("pages")} goToday={() => go("today")} />}
         {tab === "insights" && <Soon key="insights" icon="insights" title="Insights" text="Reach per page, best and worst post, and your weekly report. Arrives in phase 4." />}
       </main>
 
@@ -90,10 +94,7 @@ function Shell({ email, onSignOut }: { email: string; onSignOut: () => void }) {
       </nav>
 
       <Sheet open={settings} onClose={() => setSettings(false)} title="Settings">
-        <div className="stack">
-          <div className="list"><div className="list-item"><span className="muted">Signed in as</span><span style={{ marginLeft: "auto" }}>{email}</span></div></div>
-          <button className="btn btn-secondary btn-block" onClick={onSignOut}><Icon name="logout" />Sign out</button>
-        </div>
+        <Settings email={email} onSignOut={onSignOut} />
       </Sheet>
     </div>
   );

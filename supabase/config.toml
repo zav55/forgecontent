@@ -4,4 +4,10 @@ project_id = "vlemfxzahhvrkegdorpp"
 
 [functions.fc_render]
 verify_jwt = true
-static_files = ["./functions/fc_render/fonts/*.ttf", "./functions/fc_render/resvg.wasm"]
+static_files = ["./functions/_shared/fc_assets/*"]
+
+# Called by pg_cron (x-fc-cron secret) as well as the app, so the gateway JWT check is off;
+# the function checks the cron secret or the member session itself.
+[functions.fc_agent]
+verify_jwt = false
+static_files = ["./functions/_shared/fc_assets/*"]

@@ -4,7 +4,15 @@ import { CardPreview } from "../components/CardPreview";
 import { Icon } from "../components/Icon";
 import { Sheet } from "../components/Sheet";
 import { useToast } from "../components/Toast";
-import { avatarUrl, createPage, deletePage, listPages, normHandle, removeFile, updatePage, uploadFile, type FontSetting, type Page } from "../lib/data";
+import { avatarUrl, createPage, deletePage, getSettings, listPages, normHandle, removeFile, updatePage, uploadFile, type FontSetting, type Page } from "../lib/data";
+import { References } from "./page/References";
+
+type PageTab = "setup" | "references" | "schedule";
+const PAGE_TABS: { key: PageTab; label: string }[] = [
+  { key: "setup", label: "Setup" },
+  { key: "references", label: "References" },
+  { key: "schedule", label: "Schedule" },
+];
 
 export function Pages() {
   const [pages, setPages] = useState<Page[] | null>(null);
@@ -98,13 +106,16 @@ function PageSetup({ page, onBack, onSaved, onDeleted }: { page: Page; onBack: (
   const [fontFiles, setFontFiles] = useState<{ name: File | null; quote: File | null }>({ name: null, quote: null });
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
+  const [tab, setTab] = useState<PageTab>("setup");
+  const [hasKey, setHasKey] = useState(false);
+  useEffect(() => { getSettings().then((s) => setHasKey(!!s?.gemini_key_hint)); }, []);
   const set = <K extends keyof Page>(k: K, v: Page[K]) => setF((s) => ({ ...s, [k]: v }));
 
   const avatarPreview = useMemo(() => (avatarFile ? URL.createObjectURL(avatarFile) : avatarUrl(f.avatar_path)), [avatarFile, f.avatar_path]);
   useEffect(() => () => { if (avatarFile && avatarPreview) URL.revokeObjectURL(avatarPreview); }, [avatarFile, avatarPreview]);
 
   const dirty = avatarFile || fontFiles.name || fontFiles.quote ||
-    (["name", "handle", "theme", "agent_notes", "card_bg", "card_text", "quote_size"] as const).some((k) => f[k] !== page[k]) ||
+    (["name", "handle", "theme", "agent_notes", "card_bg", "card_text", "quote_size", "caption_style", "hashtags", "gemini_images", "gemini_per_week", "posts_per_day", "copy_ratio"] as const).some((k) => f[k] !== page[k]) ||
     JSON.stringify(f.name_font) !== JSON.stringify(page.name_font) || JSON.stringify(f.quote_font) !== JSON.stringify(page.quote_font);
 
   async function save() {
@@ -113,6 +124,8 @@ function PageSetup({ page, onBack, onSaved, onDeleted }: { page: Page; onBack: (
       const patch: Partial<Page> = {
         name: f.name.trim(), handle: normHandle(f.handle), theme: f.theme, agent_notes: f.agent_notes,
         card_bg: f.card_bg, card_text: f.card_text, quote_size: f.quote_size, name_font: f.name_font, quote_font: f.quote_font,
+        caption_style: f.caption_style, hashtags: f.hashtags, gemini_images: f.gemini_images && hasKey, gemini_per_week: f.gemini_per_week,
+        posts_per_day: f.posts_per_day, copy_ratio: Math.min(0.5, Number(f.copy_ratio)),
       };
       if (avatarFile) patch.avatar_path = await uploadFile("fc_avatars", page.id, "avatar", avatarFile);
       for (const which of ["name", "quote"] as const) {
@@ -171,8 +184,29 @@ function PageSetup({ page, onBack, onSaved, onDeleted }: { page: Page; onBack: (
     <div className="screen">
       <button className="btn btn-ghost btn-sm" style={{ marginLeft: -10, marginTop: 6 }} onClick={onBack}><Icon name="back" />Pages</button>
       <h1 className="h1" style={{ marginTop: 6 }}>{f.name || "Page"}</h1>
+      <div className="seg" style={{ marginTop: 12 }} role="tablist">
+        {PAGE_TABS.map((t) => <button key={t.key} role="tab" aria-selected={tab === t.key} className={tab === t.key ? "on" : ""} onClick={() => setTab(t.key)}>{t.label}</button>)}
+      </div>
 
-      <div className="stack rise" style={{ marginTop: 20, gap: 20 }}>
+      {tab === "references" && <References page={page} />}
+      {tab === "schedule" && (
+        <div className="stack rise" style={{ marginTop: 20, gap: 20 }}>
+          <div className="form-group">
+            <div className="field">
+              <span className="label">Posts per day</span>
+              <div className="seg">{[1, 2, 3].map((n) => <button key={n} className={f.posts_per_day === n ? "on" : ""} onClick={() => set("posts_per_day", n)}>{n}</button>)}</div>
+              <span className="hint">Strong weeks move to 2 a day on their own; new pages start at 1.</span>
+            </div>
+            <div className="field">
+              <div className="spread"><span className="label">Copied quotes</span><span className="mono muted">{Math.round(Number(f.copy_ratio) * 100)}% copied · {100 - Math.round(Number(f.copy_ratio) * 100)}% original</span></div>
+              <input type="range" className="range" min={0} max={50} step={5} value={Math.round(Number(f.copy_ratio) * 100)} onChange={(e) => set("copy_ratio", Number(e.target.value) / 100)} />
+              <span className="hint">Never above half. Instagram hides pages that mostly repost.</span>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {tab === "setup" && <div className="stack rise" style={{ marginTop: 20, gap: 20 }}>
         <CardPreview
           name={f.name} handle={normHandle(f.handle)} avatar={avatarPreview}
           quote="Starting from zero isn't a disadvantage. It means everything you build from here is proof."
@@ -203,6 +237,31 @@ function PageSetup({ page, onBack, onSaved, onDeleted }: { page: Page; onBack: (
         </div>
 
         <div className="form-group">
+          <div className="h2" style={{ fontSize: 15 }}>Caption</div>
+          <div className="field">
+            <label className="label" htmlFor="cs">Caption style</label>
+            <textarea id="cs" className="textarea" placeholder="e.g. One short line, then a question. No emojis." value={f.caption_style} onChange={(e) => set("caption_style", e.target.value)} maxLength={500} style={{ minHeight: 70 }} />
+          </div>
+          <div className="field">
+            <label className="label" htmlFor="ht">Hashtags</label>
+            <textarea id="ht" className="textarea" placeholder="#mindset #discipline (leave empty and the agent picks them)" value={f.hashtags} onChange={(e) => set("hashtags", e.target.value)} maxLength={600} style={{ minHeight: 70 }} />
+          </div>
+          <div className="spread">
+            <div>
+              <div className="label" style={{ color: "var(--ink)" }}>Gemini image posts</div>
+              <div className="hint">{hasKey ? "Illustrated posts made with your Gemini key (paid per image)." : "Add your Gemini key in Settings to turn these on."}</div>
+            </div>
+            <button role="switch" aria-checked={f.gemini_images} className={`switch${f.gemini_images ? " on" : ""}`} disabled={!hasKey} onClick={() => set("gemini_images", !f.gemini_images)} aria-label="Gemini image posts" />
+          </div>
+          {f.gemini_images && (
+            <div className="field" style={{ animation: "rise .3s var(--ease) both" }}>
+              <div className="spread"><span className="label">Per week</span><span className="mono muted">{f.gemini_per_week}</span></div>
+              <input type="range" className="range" min={1} max={7} value={f.gemini_per_week} onChange={(e) => set("gemini_per_week", Number(e.target.value))} />
+            </div>
+          )}
+        </div>
+
+        <div className="form-group">
           <div className="h2" style={{ fontSize: 15 }}>Card look</div>
           <div className="spread">
             <span className="label">Background</span>
@@ -228,7 +287,7 @@ function PageSetup({ page, onBack, onSaved, onDeleted }: { page: Page; onBack: (
         </div>
 
         <button className="btn btn-danger btn-block" onClick={remove}><Icon name="trash" />Delete page</button>
-      </div>
+      </div>}
 
       {err && <p className="hint" style={{ color: "var(--ink)", marginTop: 12 }}>{err}</p>}
       {dirty && (

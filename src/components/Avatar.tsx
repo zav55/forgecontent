@@ -1,4 +1,4 @@
-import { initials } from "../../supabase/functions/fc_render/card";
+import { initials } from "../../supabase/functions/_shared/fc_card_layout";
 
 export function Avatar({ src, name, size = 40 }: { src: string | null; name: string; size?: number }) {
   return (

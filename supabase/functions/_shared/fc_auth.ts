@@ -3,7 +3,7 @@
 //   Authorization: Bearer <Supabase access token>   (same Supabase Auth users as ForgeOS)
 //   x-forgeos-session: <forgeos_session_token>      (HMAC-signed by whop-auth / verify-email with SESSION_SIGNING_SECRET)
 // and both must name the same email. The session token only exists for a live Forge membership.
-import type { SupabaseClient } from "npm:@supabase/supabase-js@2.120.1";
+import type { SupabaseClient } from "npm:@supabase/supabase-js@2.120.0";
 
 export const corsHeaders = {
   "Access-Control-Allow-Origin": "*",

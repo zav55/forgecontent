@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { initials } from "../../supabase/functions/fc_render/card";
+import { initials } from "../../supabase/functions/_shared/fc_card_layout";
 import type { FontSetting } from "../lib/data";
 import { fontUrl } from "../lib/data";
 

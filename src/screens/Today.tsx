@@ -3,23 +3,48 @@ import { Avatar } from "../components/Avatar";
 import { Icon } from "../components/Icon";
 import { Sheet } from "../components/Sheet";
 import { useToast } from "../components/Toast";
-import { avatarUrl, createPost, deletePost, listPages, listPosts, renderPost, today, updatePost, type Page, type Post } from "../lib/data";
+import { agent, avatarUrl, createPost, deletePost, getSettings, listPages, listPosts, listReferences, renderPost, today, updatePost, type Page, type Post } from "../lib/data";
+import { SetupSteps } from "./today/SetupSteps";
 import { canMakeReel, makeReel } from "../lib/reel";
 import { copyText, fetchBlob, saveFile, slug } from "../lib/share";
 
-export function Today({ goPages }: { goPages: () => void }) {
+export function Today({ goPages, openSettings }: { goPages: () => void; openSettings: () => void }) {
   const [pages, setPages] = useState<Page[] | null>(null);
   const [posts, setPosts] = useState<Post[]>([]);
   const [err, setErr] = useState("");
   const [composeFor, setComposeFor] = useState<Page | null>(null);
   const [editing, setEditing] = useState<Post | null>(null);
   const [rendering, setRendering] = useState<Record<string, boolean>>({});
+  const [making, setMaking] = useState(false);
+  const [setup, setSetup] = useState<{ key: boolean; refs: number }>({ key: true, refs: 5 });
   const toast = useToast();
 
   async function load() {
     setErr("");
-    try { const [pg, ps] = await Promise.all([listPages(), listPosts(today())]); setPages(pg); setPosts(ps); }
+    try {
+      const [pg, ps, st, refs] = await Promise.all([listPages(), listPosts(today()), getSettings(), listReferences()]);
+      setPages(pg); setPosts(ps); setSetup({ key: !!st?.gemini_key_hint, refs: refs.length });
+    }
     catch (e) { setErr((e as Error).message); setPages([]); }
+  }
+
+  async function makeAll() {
+    setMaking(true);
+    try {
+      const r = await agent<{ made: number }>("make_today");
+      await load();
+      toast(r.made ? `${r.made} new ${r.made === 1 ? "post" : "posts"} ready` : "Today's posts are already made");
+    } catch (e) { toast((e as Error).message); }
+    finally { setMaking(false); }
+  }
+
+  async function replace(post: Post) {
+    setRendering((r) => ({ ...r, [post.id]: true }));
+    try {
+      const r = await agent<{ post: Post }>("new_one", { post_id: post.id });
+      setPosts((l) => l.map((p) => (p.id === post.id ? r.post : p)));
+    } catch (e) { toast((e as Error).message); }
+    finally { setRendering((r) => ({ ...r, [post.id]: false })); }
   }
   useEffect(() => { load(); }, []);
 
@@ -43,7 +68,7 @@ export function Today({ goPages }: { goPages: () => void }) {
     const next = await updatePost(post.id, patch);
     setPosts((l) => l.map((p) => (p.id === post.id ? { ...next, image_url: p.image_url } : p)));
     setEditing(null);
-    if (patch.quote !== post.quote || patch.author !== post.author) draw(next);
+    if (post.kind === "card" && (patch.quote !== post.quote || patch.author !== post.author)) draw(next);
     else toast("Saved");
   }
 
@@ -67,8 +92,17 @@ export function Today({ goPages }: { goPages: () => void }) {
 
   return (
     <div className="screen">
-      <h1 className="h1">Today</h1>
+      <div className="spread">
+        <h1 className="h1">Today</h1>
+        {pages.length > 0 && (
+          <button className="btn btn-secondary btn-sm" style={{ marginTop: 10 }} onClick={makeAll} disabled={making}>
+            {making ? <span className="spinner" /> : <Icon name="sparkle" />}{making ? "Writing…" : "Make my posts"}
+          </button>
+        )}
+      </div>
       <p className="sub"><span className="mono">{ready}</span> {ready === 1 ? "post" : "posts"} ready</p>
+      {making && <p className="hint" style={{ marginTop: 6 }}>The agent is writing and drawing your posts. This takes about a minute.</p>}
+      {pages.length > 0 && <SetupSteps hasKey={setup.key} refs={setup.refs} posts={posts.length} openSettings={openSettings} goPages={goPages} makeAll={makeAll} />}
       {err && <p className="sub" style={{ marginTop: 12 }}>{err} <button className="btn btn-ghost btn-sm" onClick={load}>Try again</button></p>}
 
       {pages.length === 0 && !err && (
@@ -94,7 +128,7 @@ export function Today({ goPages }: { goPages: () => void }) {
             </div>
             <div className="stack rise">
               {mine.map((post) => (
-                <PostCard key={post.id} page={page} post={post} busy={!!rendering[post.id]} onEdit={() => setEditing(post)} onRetry={() => draw(post)} />
+                <PostCard key={post.id} page={page} post={post} busy={!!rendering[post.id]} onEdit={() => setEditing(post)} onRetry={() => draw(post)} onNew={() => replace(post)} />
               ))}
               {mine.length === 0 && (
                 <button className="list list-item" onClick={() => setComposeFor(page)} style={{ color: "var(--ink-2)" }}>
@@ -115,6 +149,7 @@ export function Today({ goPages }: { goPages: () => void }) {
           <PostForm
             initial={editing}
             withCaption
+            captionOnly={editing.kind === "gemini"}
             submitLabel="Save"
             onSubmit={(quote, author, caption) => saveEdit(editing, { quote, author, caption: caption ?? editing.caption })}
             onDelete={() => remove(editing)}
@@ -125,7 +160,7 @@ export function Today({ goPages }: { goPages: () => void }) {
   );
 }
 
-function PostCard({ page, post, busy, onEdit, onRetry }: { page: Page; post: Post; busy: boolean; onEdit: () => void; onRetry: () => void }) {
+function PostCard({ page, post, busy, onEdit, onRetry, onNew }: { page: Page; post: Post; busy: boolean; onEdit: () => void; onRetry: () => void; onNew: () => void }) {
   const toast = useToast();
   const [loaded, setLoaded] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -155,20 +190,21 @@ function PostCard({ page, post, busy, onEdit, onRetry }: { page: Page; post: Pos
         {post.image_url && <img src={post.image_url} alt={post.quote} className={loaded && !busy ? "loaded" : ""} onLoad={() => setLoaded(true)} />}
         {(busy || !post.image_url || !loaded) && (
           <div className="shimmer">
-            {busy || post.image_url ? "Drawing your card…" : <button className="btn btn-secondary btn-sm" onClick={onRetry}>Draw card</button>}
+            {busy || post.image_url || post.kind === "gemini" ? "Drawing your card…" : <button className="btn btn-secondary btn-sm" onClick={onRetry}>Draw card</button>}
           </div>
         )}
       </div>
       <div className="card-body stack">
         <div className="spread">
           <span className="chip"><span className="dot" />Ready</span>
-          {post.author ? <span className="muted" style={{ fontSize: 13 }}>Credited · {post.author}</span> : <span className="muted" style={{ fontSize: 13 }}>Original</span>}
+          <span className="muted" style={{ fontSize: 13 }}>{post.kind === "gemini" ? "Gemini image" : post.author ? `Credited · ${post.author}` : "Original"}{post.made_by === "agent" ? " · by the agent" : ""}</span>
         </div>
         {post.caption && <p className="caption">{post.caption}</p>}
-        <div className="actions">
-          <button className="btn btn-primary" onClick={download} disabled={!post.image_url || busy || saving}>{saving ? <span className="spinner" /> : <Icon name="download" />}Download</button>
-          <button className="btn btn-secondary" onClick={async () => { await copyText(post.caption); toast("Caption copied"); }}><Icon name="copy" />Caption</button>
-          <button className="btn btn-secondary" onClick={onEdit}><Icon name="edit" />Edit</button>
+        <div className="acts">
+          <button className="act" onClick={download} disabled={!post.image_url || busy || saving}>{saving ? <span className="spinner" /> : <Icon name="download" />}Download</button>
+          <button className="act" onClick={async () => { await copyText(post.caption); toast("Caption copied"); }}><Icon name="copy" />Caption</button>
+          <button className="act" onClick={onEdit} disabled={busy}><Icon name="edit" />Edit</button>
+          <button className="act" onClick={onNew} disabled={busy || post.status !== "ready"}><Icon name="sparkle" />New one</button>
         </div>
       </div>
       {canMakeReel() && (
@@ -189,8 +225,8 @@ function PostCard({ page, post, busy, onEdit, onRetry }: { page: Page; post: Pos
   );
 }
 
-function PostForm({ initial, withCaption, submitLabel, onSubmit, onDelete }: {
-  initial?: Post; withCaption?: boolean; submitLabel: string;
+function PostForm({ initial, withCaption, captionOnly, submitLabel, onSubmit, onDelete }: {
+  initial?: Post; withCaption?: boolean; captionOnly?: boolean; submitLabel: string;
   onSubmit: (quote: string, author: string | null, caption?: string) => Promise<void>; onDelete?: () => void;
 }) {
   const [quote, setQuote] = useState(initial?.quote || "");
@@ -209,6 +245,7 @@ function PostForm({ initial, withCaption, submitLabel, onSubmit, onDelete }: {
 
   return (
     <div className="stack" style={{ gap: 16 }}>
+      {!captionOnly && <>
       <div className="field">
         <label className="label" htmlFor="q">Quote</label>
         <textarea id="q" className="textarea" placeholder="Type the line for the card…" value={quote} onChange={(e) => setQuote(e.target.value)} autoFocus={!initial} maxLength={600} />
@@ -224,6 +261,7 @@ function PostForm({ initial, withCaption, submitLabel, onSubmit, onDelete }: {
           <span className="hint">Shown as "— {author.trim() || "Author"}" in the bottom-right corner.</span>
         </div>
       )}
+      </>}
       {withCaption && (
         <div className="field">
           <label className="label" htmlFor="c">Caption</label>
