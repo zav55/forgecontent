@@ -3,7 +3,7 @@ import { approve, approveAll, publishDue, reelUploaded } from "../_shared/fc_pub
 import { checkComments } from "../_shared/fc_queue.ts";
 import { connectUrl, linkAccount, unlinkAccount } from "../_shared/fc_connect.ts";
 import { UserError } from "../_shared/fc_agent_core.ts";
-import { notifyMorning, pullStats, weeklyReport } from "../_shared/fc_insights.ts";
+import { notifyMorning, pullStats, vapidKeys, weeklyReport } from "../_shared/fc_insights.ts";
 import { makeCarousel, nextWeekDates, refreshTemplates, starterKit, weekPosts } from "../_shared/fc_roadmap.ts";
 import { admin } from "../_shared/fc_admin.ts";
 import { cronSecret } from "../_shared/fc_secrets.ts";
@@ -44,6 +44,22 @@ export const userActions: {
     cron_notify: (b) => notifyMorning(need(uuid(b.user_id), "User")),
     cron_weekly: (b) => weeklyReport(need(uuid(b.user_id), "User")),
     templates: () => refreshTemplates(),
+    // Self-tests for setup checks (scheduler secret only): draw a sample card, ask the backup AI one question.
+    selftest_render: async () => {
+      const { cardPainter, storeImage } = await import("../_shared/fc_card.ts");
+      const paint = await cardPainter(admin, { name: "Forge Content", handle: "@forgecontent", avatar_path: null, card_bg: "#000000", card_text: "#ffffff", quote_size: 52, name_font: null, quote_font: null });
+      const img = await storeImage(admin, "selftest", "card", await paint("Starting from zero isn't a disadvantage. It means everything you build from here is proof.", "Self test"));
+      return { image_url: img.url };
+    },
+    selftest_ai: async () => {
+      const { aiJson } = await import("../_shared/fc_llm.ts");
+      const out = await aiJson<{ line: string }>("00000000-0000-0000-0000-000000000000", "selftest", {
+        system: "You write one short original line for an Instagram quote page.",
+        prompt: "Write one line about discipline, under 15 words.",
+        schema: { type: "object", properties: { line: { type: "string" } }, required: ["line"], additionalProperties: false },
+      });
+      return { line: out.line };
+    },
   },
   app: {
     connect_start: async (userId, b) => ({ url: await connectUrl(userId, uuid(b.page_id)) }),
@@ -59,6 +75,7 @@ export const userActions: {
       return weeklyReport(userId);
     },
     test_notification: (userId) => notifyMorning(userId),
+    push_key: async () => ({ key: (await vapidKeys()).publicKey }),
     plan_week: async (userId) => {
       const [{ data: pages }, dates] = await Promise.all([admin.from("fc_pages").select("id").eq("user_id", userId), nextWeekDates(userId)]);
       const jobs = (pages || []).flatMap((p) => dates.map((date) => fireSelf({ action: "cron_make", user_id: userId, page_id: p.id, date })));
