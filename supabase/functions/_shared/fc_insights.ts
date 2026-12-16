@@ -46,6 +46,7 @@ export async function pullStats(userId: string, pageId: string) {
     if (info?.followers_count != null) {
       await admin.from("fc_page_days").upsert({ page_id: pageId, user_id: userId, day: isoDay(Date.now()), followers: info.followers_count }, { onConflict: "page_id,day" });
     }
+    await import("./fc_roadmap.ts").then((m) => m.updateBestTime(userId, pageId)).catch(() => null);
     return { posts: posts?.length || 0, days: rows.length };
   } catch (e) {
     if (e instanceof GraphError && e.code === 190) await markBroken(acct.id);

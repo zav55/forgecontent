@@ -5,11 +5,15 @@ import { Sheet } from "../components/Sheet";
 import { useToast } from "../components/Toast";
 import { agent, avatarUrl, createPost, deletePost, getSettings, listIgAccounts, listPages, listPosts, listReferences, markPosted, renderPost, today, unapprove, updatePost, uploadReel, type Page, type Post } from "../lib/data";
 import { startConnect } from "./page/Connect";
+import { Week } from "./today/Week";
+import { pageHealth } from "../lib/insights";
 import { SetupSteps } from "./today/SetupSteps";
 import { canMakeReel, makeReel } from "../lib/reel";
 import { copyText, fetchBlob, saveFile, slug } from "../lib/share";
 
-export function Today({ goPages, openSettings }: { goPages: () => void; openSettings: () => void }) {
+export function Today({ goPages, openSettings, goInsights }: { goPages: () => void; openSettings: () => void; goInsights?: () => void }) {
+  const [view, setView] = useState<"today" | "week">("today");
+  const [alerts, setAlerts] = useState<string[]>([]);
   const [pages, setPages] = useState<Page[] | null>(null);
   const [posts, setPosts] = useState<Post[]>([]);
   const [err, setErr] = useState("");
@@ -26,6 +30,8 @@ export function Today({ goPages, openSettings }: { goPages: () => void; openSett
     try {
       const [pg, ps, st, refs, ig] = await Promise.all([listPages(), listPosts(today()), getSettings(), listReferences(), listIgAccounts()]);
       setPages(pg); setPosts(ps); setSetup({ key: !!st?.gemini_key_hint, refs: refs.length, ig: ig.length > 0 });
+      // Safety guard: alert on a sudden reach drop or a page Instagram signed out.
+      pageHealth(pg).then((h) => setAlerts(pg.filter((p) => h[p.id]?.health === "bad").map((p) => `${p.name}: ${h[p.id].reasons[0]}`))).catch(() => null);
     }
     catch (e) { setErr((e as Error).message); setPages([]); }
   }
@@ -120,6 +126,17 @@ export function Today({ goPages, openSettings }: { goPages: () => void; openSett
         )}
       </div>
       <p className="sub"><span className="mono">{ready}</span> {ready === 1 ? "post" : "posts"} ready · <span className="mono">{needYou.length}</span> need you</p>
+      {pages.length > 0 && (
+        <div className="seg" style={{ marginTop: 14 }} role="tablist">
+          <button role="tab" aria-selected={view === "today"} className={view === "today" ? "on" : ""} onClick={() => setView("today")}>Today</button>
+          <button role="tab" aria-selected={view === "week"} className={view === "week" ? "on" : ""} onClick={() => setView("week")}>Next week</button>
+        </div>
+      )}
+      {alerts.map((a) => (
+        <div className="banner" key={a}><span className="mark bad" /><span style={{ flex: 1, fontSize: 14 }}>{a}</span>{goInsights && <button className="btn btn-ghost btn-sm" onClick={goInsights}>See why</button>}</div>
+      ))}
+      {view === "week" && <Week pages={pages} />}
+      {view === "today" && <>
       {needYou.length > 1 && (
         <button className="btn btn-primary btn-block" style={{ marginTop: 14, animation: "pop .35s var(--spring) both" }} disabled={approving} onClick={() => approveIds([], true)}>
           {approving ? <span className="spinner" /> : <Icon name="check" />}Approve all {needYou.length}
@@ -167,15 +184,19 @@ export function Today({ goPages, openSettings }: { goPages: () => void; openSett
         );
       })}
 
+      </>}
       <Sheet open={!!composeFor} onClose={() => setComposeFor(null)} title={composeFor ? `New card · ${composeFor.name}` : ""}>
-        {composeFor && <PostForm submitLabel="Make card" onSubmit={(q, a) => make(composeFor, q, a)} />}
+        {composeFor && <Compose onCard={(q, a) => make(composeFor, q, a)} onCarousel={async (topic) => {
+          const r = await agent<{ post: Post }>("make_carousel", { page_id: composeFor.id, topic });
+          setPosts((l) => [...l, r.post]); setComposeFor(null); toast("Carousel ready");
+        }} />}
       </Sheet>
       <Sheet open={!!editing} onClose={() => setEditing(null)} title="Edit text">
         {editing && (
           <PostForm
             initial={editing}
             withCaption
-            captionOnly={editing.kind === "gemini"}
+            captionOnly={editing.kind !== "card"}
             submitLabel="Save"
             onSubmit={(quote, author, caption) => saveEdit(editing, { quote, author, caption: caption ?? editing.caption })}
             onDelete={() => remove(editing)}
@@ -204,7 +225,14 @@ function PostCard({ page, post, busy, onEdit, onRetry, onNew, onApprove, onPatch
   async function download() {
     if (!post.image_url) return;
     setSaving(true);
-    try { await saveFile(await fetchBlob(post.image_url), `${name}.png`); }
+    try {
+      if (post.kind === "carousel" && post.slide_urls?.length) {
+        const blobs = await Promise.all(post.slide_urls.map(fetchBlob));
+        const files = blobs.map((b, i) => new File([b], `${name}-${i + 1}.png`, { type: b.type }));
+        if (matchMedia("(pointer: coarse)").matches && navigator.canShare?.({ files })) await navigator.share({ files }).catch(() => null);
+        else for (const f of files) await saveFile(f, f.name);
+      } else await saveFile(await fetchBlob(post.image_url), `${name}.png`);
+    }
     catch (e) { toast((e as Error).message); }
     finally { setSaving(false); }
   }
@@ -230,18 +258,20 @@ function PostCard({ page, post, busy, onEdit, onRetry, onNew, onApprove, onPatch
 
   return (
     <article className="card">
-      <div className="shot">
+      {post.kind === "carousel" && post.slide_urls?.length ? (
+        <div className="slides">{post.slide_urls.map((u, i) => <img key={u} src={u} alt={post.slides?.[i] || ""} loading={i ? "lazy" : "eager"} />)}</div>
+      ) : <div className="shot">
         {post.image_url && <img src={post.image_url} alt={post.quote} className={loaded && !busy ? "loaded" : ""} onLoad={() => setLoaded(true)} />}
         {(busy || !post.image_url || !loaded) && (
           <div className="shimmer">
             {busy || post.image_url || post.kind === "gemini" ? "Drawing your card…" : <button className="btn btn-secondary btn-sm" onClick={onRetry}>Draw card</button>}
           </div>
         )}
-      </div>
+      </div>}
       <div className="card-body stack">
         <div className="spread">
           <span className={`chip${post.status === "posted" ? " solid" : ""}`}><span className="dot" />{STATUS[post.status]}{post.status === "scheduled" ? ` · ${timeOf(post.scheduled_at)}` : ""}</span>
-          <span className="muted" style={{ fontSize: 13 }}>{post.kind === "gemini" ? "Gemini image" : post.author ? `Credited · ${post.author}` : "Original"}{post.made_by === "agent" ? " · by the agent" : ""}</span>
+          <span className="muted" style={{ fontSize: 13 }}>{post.pin ? "Pin this post · " : ""}{post.kind === "gemini" ? "Gemini image" : post.kind === "carousel" ? `Carousel · ${post.slide_urls?.length || 0} slides` : post.author ? `Credited · ${post.author}` : "Original"}{post.made_by === "agent" ? " · by the agent" : ""}</span>
         </div>
         {post.caption && <p className="caption">{post.caption}</p>}
         {post.status === "failed" && post.post_error && <p className="hint" style={{ color: "var(--ink)" }}>{post.post_error}</p>}
@@ -262,7 +292,7 @@ function PostCard({ page, post, busy, onEdit, onRetry, onNew, onApprove, onPatch
           <button className="act" onClick={download} disabled={!post.image_url || busy || saving}>{saving ? <span className="spinner" /> : <Icon name="download" />}Download</button>
           <button className="act" onClick={async () => { await copyText(post.caption); toast("Caption copied"); }}><Icon name="copy" />Caption</button>
           <button className="act" onClick={onEdit} disabled={busy}><Icon name="edit" />Edit</button>
-          <button className="act" onClick={onNew} disabled={busy || post.status !== "ready"}><Icon name="sparkle" />New one</button>
+          <button className="act" onClick={onNew} disabled={busy || post.status !== "ready" || post.kind === "carousel"}><Icon name="sparkle" />New one</button>
         </div>
       </div>
       {canMakeReel() && (
@@ -331,6 +361,36 @@ function PostForm({ initial, withCaption, captionOnly, submitLabel, onSubmit, on
       {err && <p className="hint" style={{ color: "var(--ink)" }}>{err}</p>}
       <button className="btn btn-primary btn-block" disabled={!ok || busy} onClick={submit}>{busy && <span className="spinner" />}{submitLabel}</button>
       {onDelete && <button className="btn btn-danger btn-block" onClick={onDelete}><Icon name="trash" />Delete post</button>}
+    </div>
+  );
+}
+
+// New card: a typed quote, or a carousel ("5 lessons from …") the agent writes and draws.
+function Compose({ onCard, onCarousel }: { onCard: (q: string, a: string | null) => Promise<void>; onCarousel: (topic: string) => Promise<void> }) {
+  const [mode, setMode] = useState<"card" | "carousel">("card");
+  const [topic, setTopic] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  return (
+    <div className="stack" style={{ gap: 16 }}>
+      <div className="seg">
+        <button className={mode === "card" ? "on" : ""} onClick={() => setMode("card")}>Quote card</button>
+        <button className={mode === "carousel" ? "on" : ""} onClick={() => setMode("carousel")}>Carousel</button>
+      </div>
+      {mode === "card" ? <PostForm submitLabel="Make card" onSubmit={onCard} /> : (
+        <>
+          <div className="field">
+            <label className="label" htmlFor="ct">5 lessons from…</label>
+            <input id="ct" className="input" placeholder="starting a business with no money" value={topic} onChange={(e) => setTopic(e.target.value)} maxLength={120} autoFocus />
+            <span className="hint">A title slide and 5 lesson slides, in your card style.</span>
+          </div>
+          {err && <p className="hint" style={{ color: "var(--ink)" }}>{err}</p>}
+          <button className="btn btn-primary btn-block" disabled={busy || !topic.trim()} onClick={async () => {
+            setBusy(true); setErr("");
+            try { await onCarousel(topic.trim()); } catch (e) { setErr((e as Error).message); setBusy(false); }
+          }}>{busy && <span className="spinner" />}{busy ? "Writing and drawing…" : "Make carousel"}</button>
+        </>
+      )}
     </div>
   );
 }
