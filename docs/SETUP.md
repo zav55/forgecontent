@@ -26,7 +26,7 @@ Optional: `FC_GRAPH_VERSION` (default `v24.0`), `FC_GEMINI_MODEL` (default `gemi
 2. Dashboard → Project Settings → Vault: add two secrets:
    - `fc_project_url` = `https://vlemfxzahhvrkegdorpp.supabase.co`
    - `fc_cron_secret` = the same value as `FC_CRON_SECRET`
-3. SQL editor: run the files in `supabase/migrations/` in order (`20261216…` to `20261220…`). They only add `fc_` tables, buckets, policies and two cron jobs (`fc_agent_tick`, `fc_publish`, plus `fc_templates`). Don't use `supabase db push`, because it would also try to apply ForgeOS's migration history.
+3. SQL editor: run the files in `supabase/migrations/` in order (`20261216…` to `20261221…`). (Already applied to the live project on Dec 16, 2026.) They only add `fc_` tables, buckets, policies and two cron jobs (`fc_agent_tick`, `fc_publish`, plus `fc_templates`). Don't use `supabase db push`, because it would also try to apply ForgeOS's migration history.
 
 ## 4. Edge functions
 ```bash
