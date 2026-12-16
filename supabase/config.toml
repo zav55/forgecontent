@@ -1,0 +1,21 @@
+# Only the Forge Content functions. The project itself (vlemfxzahhvrkegdorpp) is shared with ForgeOS:
+# deploy functions by name, never `supabase functions deploy` without a name.
+project_id = "vlemfxzahhvrkegdorpp"
+
+[functions.fc_render]
+verify_jwt = true
+static_files = ["./functions/_shared/fc_assets/*"]
+
+# Called by pg_cron (x-fc-cron secret) as well as the app, so the gateway JWT check is off;
+# the function checks the cron secret or the member session itself.
+[functions.fc_agent]
+verify_jwt = false
+static_files = ["./functions/_shared/fc_assets/*"]
+
+# Facebook Login redirects the browser here (no JWT); the signed state proves who started the connect.
+[functions.fc_ig_callback]
+verify_jwt = false
+
+# Public link page (bio link): no sign-in.
+[functions.fc_link]
+verify_jwt = false
