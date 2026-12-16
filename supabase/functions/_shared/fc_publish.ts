@@ -40,7 +40,10 @@ export async function approve(userId: string, postIds: string[]) {
     const { data: taken } = await admin.from("fc_posts").select("scheduled_at").eq("page_id", page.id).eq("for_date", post.for_date)
       .in("status", ["scheduled", "publishing", "posted"]);
     const used = new Set((taken || []).map((t) => t.scheduled_at && new Date(t.scheduled_at).toISOString()));
-    const times = [...page.post_times].sort();
+    // Best time (learned from the page's own results) replaces the first posting time when switched on.
+    const times = page.use_best_time && page.best_time
+      ? [page.best_time, ...page.post_times.filter((t: string) => t !== page.best_time).slice(1)].sort()
+      : [...page.post_times].sort();
     let when: Date | null = null;
     for (const t of times) {
       const at = zonedToUtc(post.for_date, t, tz);
@@ -101,8 +104,22 @@ async function publishImage(post: Record<string, string>) {
   const acct = await igAccountFor(post.user_id, post.page_id);
   if (!acct || acct.page_id !== post.page_id) throw new Error("not_connected");
   try {
-    const image_url = await jpegUrl(post.user_id, post as { id: string; image_url: string });
-    const c = await graph(`${acct.ig_user_id}/media`, acct.token, { image_url, caption: post.caption }, "POST");
+    let c: { id: string };
+    if (post.kind === "carousel") {
+      // Carousel: one container per slide, then the carousel container.
+      const urls = (post.slide_urls as unknown as string[]) || [];
+      const children: string[] = [];
+      for (let i = 0; i < urls.length; i++) {
+        const image_url = await jpegUrl(post.user_id, { id: `${post.id}-s${i + 1}`, image_url: urls[i] });
+        const child = await graph(`${acct.ig_user_id}/media`, acct.token, { image_url, is_carousel_item: "true" }, "POST");
+        await waitFinished(child.id, acct.token, 8);
+        children.push(child.id);
+      }
+      c = await graph(`${acct.ig_user_id}/media`, acct.token, { media_type: "CAROUSEL", children: children.join(","), caption: post.caption }, "POST");
+    } else {
+      const image_url = await jpegUrl(post.user_id, post as { id: string; image_url: string });
+      c = await graph(`${acct.ig_user_id}/media`, acct.token, { image_url, caption: post.caption }, "POST");
+    }
     await waitFinished(c.id, acct.token, 8);
     const pub = await graph(`${acct.ig_user_id}/media_publish`, acct.token, { creation_id: c.id }, "POST");
     const info = await graph(pub.id, acct.token, { fields: "permalink" }).catch(() => ({}));

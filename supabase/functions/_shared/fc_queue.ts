@@ -34,6 +34,23 @@ async function draftDm(userId: string, page: { name: string; theme: string }, dm
   return (out.dm || "").trim().slice(0, 1000);
 }
 
+// Queue learning: how much a creator looks like the ones you message (sent/saved) vs the ones you skip.
+// Smoothed rates per follower size and per engagement band, averaged; 0.5 = no signal yet.
+export type Outcome = { followers: number | null; engagement: number | null; status: string };
+const fBucket = (f: number | null) => (f == null ? -1 : Math.min(7, Math.floor(Math.log10(Math.max(f, 1)))));
+const eBucket = (e: number | null) => (e == null ? -1 : e < 0.01 ? 0 : e < 0.03 ? 1 : e < 0.06 ? 2 : 3);
+export function learnedScore(history: Outcome[], c: { followers: number | null; engagement: number | null }): number {
+  const rate = (pick: (o: Outcome) => boolean) => {
+    const xs = history.filter(pick);
+    const pos = xs.filter((o) => o.status === "sent" || o.status === "saved").length;
+    const neg = xs.filter((o) => o.status === "skipped").length;
+    return (pos + 1) / (pos + neg + 2);
+  };
+  const f = rate((o) => fBucket(o.followers) === fBucket(c.followers));
+  const e = rate((o) => eBucket(o.engagement) === eBucket(c.engagement));
+  return Number(((f + e) / 2).toFixed(3));
+}
+
 export async function checkComments(userId: string, pageId: string) {
   const acct = await igAccountFor(userId, pageId);
   if (!acct || acct.page_id !== pageId) return { skipped: "not_connected" };
@@ -57,6 +74,8 @@ export async function checkComments(userId: string, pageId: string) {
   const recent = (media.data || []).filter((m: { timestamp: string; comments_count: number }) =>
     m.comments_count > 0 && Date.now() - Date.parse(m.timestamp) < 14 * 86_400_000);
   let checks = 0, added = 0;
+  const { data: history } = await admin.from("fc_queue").select("followers,engagement,status").eq("user_id", userId)
+    .in("status", ["sent", "saved", "skipped"]).gte("acted_at", new Date(Date.now() - 90 * 86_400_000).toISOString()).limit(1000);
   for (const m of recent) {
     const comments = await graph(`${m.id}/comments`, acct.token, { fields: "id,text,username,timestamp", limit: "50" }).catch(() => ({ data: [] }));
     for (const c of comments.data || []) {
@@ -84,6 +103,7 @@ export async function checkComments(userId: string, pageId: string) {
         followers, engagement: engagement == null ? null : Number(engagement.toFixed(4)), last_post_at: lastPostAt,
         bio: (d.biography || "").slice(0, 500), comment_text: (c.text || "").slice(0, 500), comment_id: c.id,
         post_id: ours?.id || null, post_permalink: m.permalink || null, dm_text: dm,
+        score: (history?.length || 0) >= 10 ? learnedScore(history || [], { followers, engagement }) : null,
       });
       if (!error) { added++; room--; }
     }

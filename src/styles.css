@@ -91,7 +91,7 @@ img { display: block; max-width: 100%; }
 .nav svg { width: 22px; height: 22px; }
 
 /* ---------- buttons ---------- */
-.btn {
+.btn { text-decoration: none;
   display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 16px;
   border-radius: 12px; font-weight: 600; font-size: 14.5px; letter-spacing: -0.01em; white-space: nowrap; user-select: none;
   transition: background-color 0.18s, color 0.18s, transform 0.15s var(--ease), opacity 0.18s, box-shadow 0.18s;
@@ -292,3 +292,17 @@ img { display: block; max-width: 100%; }
 .act:disabled { opacity: .4; pointer-events: none; }
 .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 12px; border-radius: 12px; background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line); }
 .grid3 .mono { font-size: 16px; }
+.meter { position: relative; height: 8px; border-radius: 8px; background: var(--surface-3); overflow: visible; }
+.meter > i { display: block; height: 100%; border-radius: 8px; background: var(--ink); transition: width .8s var(--ease); }
+.meter > b { position: absolute; left: 50%; top: -4px; bottom: -4px; width: 2px; background: var(--ink-2); border-radius: 2px; }
+.days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+.days button { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 0 8px; border-radius: 14px; box-shadow: inset 0 0 0 1px var(--line); transition: background-color .2s, color .2s, transform .15s; }
+.days button:active { transform: scale(.94); }
+.days button.on { background: var(--ink); color: #000; box-shadow: none; }
+.days button.on .muted { color: rgb(0 0 0 / .6); }
+.days .dots { display: flex; gap: 3px; height: 5px; }
+.days .dots i { width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
+.slides { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
+.slides::-webkit-scrollbar { display: none; }
+.slides img { flex: none; width: 100%; aspect-ratio: 1080 / 1350; object-fit: cover; scroll-snap-align: start; }
+.banner { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 14px; box-shadow: inset 0 0 0 1px var(--ink); margin-top: 16px; animation: rise .4s var(--ease) both; }

@@ -6,14 +6,18 @@ import { Sheet } from "../components/Sheet";
 import { useToast } from "../components/Toast";
 import { avatarUrl, createPage, deletePage, getSettings, listPages, normHandle, removeFile, updatePage, uploadFile, type FontSetting, type Page } from "../lib/data";
 import { References } from "./page/References";
+import { pageHealth, type Health } from "../lib/insights";
 import { Connect } from "./page/Connect";
+import { LinkTab } from "./page/LinkTab";
+import { StarterKit } from "./page/StarterKit";
 
-type PageTab = "setup" | "references" | "schedule" | "connect";
+type PageTab = "setup" | "references" | "schedule" | "connect" | "link";
 const PAGE_TABS: { key: PageTab; label: string }[] = [
   { key: "setup", label: "Setup" },
   { key: "references", label: "References" },
   { key: "schedule", label: "Schedule" },
   { key: "connect", label: "Connect" },
+  { key: "link", label: "Link" },
 ];
 
 export function Pages() {
@@ -22,9 +26,10 @@ export function Pages() {
   const [open, setOpen] = useState<Page | null>(null);
   const [adding, setAdding] = useState(false);
 
+  const [health, setHealth] = useState<Record<string, { health: Health; reasons: string[] }>>({});
   async function load() {
     setErr("");
-    try { setPages(await listPages()); } catch (e) { setErr((e as Error).message); setPages([]); }
+    try { const p = await listPages(); setPages(p); pageHealth(p).then(setHealth).catch(() => null); } catch (e) { setErr((e as Error).message); setPages([]); }
   }
   useEffect(() => { load(); }, []);
 
@@ -67,7 +72,8 @@ export function Pages() {
                 <div style={{ fontWeight: 600 }}>{p.name}</div>
                 <div className="muted" style={{ fontSize: 13.5 }}>{p.handle || "No handle yet"}</div>
               </div>
-              <span className="chev"><Icon name="chev" size={18} /></span>
+              {health[p.id] && <span className={`mark ${health[p.id].health}`} title={health[p.id].reasons.join(" · ")} style={{ marginLeft: "auto" }} />}
+              <span className="chev" style={{ marginLeft: health[p.id] ? 8 : "auto" }}><Icon name="chev" size={18} /></span>
             </button>
           ))}
         </div>
@@ -117,7 +123,7 @@ function PageSetup({ page, onBack, onSaved, onDeleted }: { page: Page; onBack: (
   useEffect(() => () => { if (avatarFile && avatarPreview) URL.revokeObjectURL(avatarPreview); }, [avatarFile, avatarPreview]);
 
   const dirty = avatarFile || fontFiles.name || fontFiles.quote ||
-    (["name", "handle", "theme", "agent_notes", "card_bg", "card_text", "quote_size", "caption_style", "hashtags", "gemini_images", "gemini_per_week", "posts_per_day", "copy_ratio", "auto_post", "reels_mode", "dm_cap"] as const).some((k) => f[k] !== page[k]) ||
+    (["name", "handle", "theme", "agent_notes", "card_bg", "card_text", "quote_size", "caption_style", "hashtags", "gemini_images", "gemini_per_week", "posts_per_day", "copy_ratio", "auto_post", "reels_mode", "dm_cap", "use_best_time"] as const).some((k) => f[k] !== page[k]) ||
     f.post_times.join() !== page.post_times.join() ||
     JSON.stringify(f.name_font) !== JSON.stringify(page.name_font) || JSON.stringify(f.quote_font) !== JSON.stringify(page.quote_font);
 
@@ -129,7 +135,7 @@ function PageSetup({ page, onBack, onSaved, onDeleted }: { page: Page; onBack: (
         card_bg: f.card_bg, card_text: f.card_text, quote_size: f.quote_size, name_font: f.name_font, quote_font: f.quote_font,
         caption_style: f.caption_style, hashtags: f.hashtags, gemini_images: f.gemini_images && hasKey, gemini_per_week: f.gemini_per_week,
         posts_per_day: f.posts_per_day, copy_ratio: Math.min(0.5, Number(f.copy_ratio)),
-        auto_post: f.auto_post, reels_mode: f.reels_mode, dm_cap: f.dm_cap, post_times: [...new Set(f.post_times)].sort(),
+        auto_post: f.auto_post, reels_mode: f.reels_mode, dm_cap: f.dm_cap, use_best_time: f.use_best_time, post_times: [...new Set(f.post_times)].sort(),
       };
       if (avatarFile) patch.avatar_path = await uploadFile("fc_avatars", page.id, "avatar", avatarFile);
       for (const which of ["name", "quote"] as const) {
@@ -188,12 +194,13 @@ function PageSetup({ page, onBack, onSaved, onDeleted }: { page: Page; onBack: (
     <div className="screen">
       <button className="btn btn-ghost btn-sm" style={{ marginLeft: -10, marginTop: 6 }} onClick={onBack}><Icon name="back" />Pages</button>
       <h1 className="h1" style={{ marginTop: 6 }}>{f.name || "Page"}</h1>
-      <div className="seg" style={{ marginTop: 12 }} role="tablist">
+      <div className="chips" style={{ marginTop: 12 }} role="tablist">
         {PAGE_TABS.map((t) => <button key={t.key} role="tab" aria-selected={tab === t.key} className={tab === t.key ? "on" : ""} onClick={() => setTab(t.key)}>{t.label}</button>)}
       </div>
 
       {tab === "references" && <References page={page} />}
       {tab === "connect" && <Connect page={page} onChanged={() => null} />}
+      {tab === "link" && <LinkTab page={page} />}
       {tab === "schedule" && (
         <div className="stack rise" style={{ marginTop: 20, gap: 20 }}>
           <div className="form-group">
@@ -218,6 +225,13 @@ function PageSetup({ page, onBack, onSaved, onDeleted }: { page: Page; onBack: (
                 </div>
               ))}
               {f.post_times.length < 3 && <button className="btn btn-ghost btn-sm" style={{ alignSelf: "flex-start" }} onClick={() => set("post_times", [...f.post_times, "18:00"])}><Icon name="plus" />Add a time</button>}
+            </div>
+            <div className="spread">
+              <div>
+                <div className="label" style={{ color: "var(--ink)" }}>Use my best time</div>
+                <div className="hint">{f.best_time ? <>From your results: <span className="mono">{f.best_time}</span> gets the most reach.</> : "Needs a few weeks of posts to learn."}</div>
+              </div>
+              <button role="switch" aria-checked={f.use_best_time} aria-label="Use my best time" className={`switch${f.use_best_time ? " on" : ""}`} disabled={!f.best_time} onClick={() => set("use_best_time", !f.use_best_time)} />
             </div>
             <div className="spread">
               <div><div className="label" style={{ color: "var(--ink)" }}>Auto-post approved images</div><div className="hint">Off: approved posts wait for you to post by hand.</div></div>
@@ -321,6 +335,8 @@ function PageSetup({ page, onBack, onSaved, onDeleted }: { page: Page; onBack: (
           {fontControl("name", "Name and handle")}
           {fontControl("quote", "Quote")}
         </div>
+
+        <StarterKit page={page} />
 
         <button className="btn btn-danger btn-block" onClick={remove}><Icon name="trash" />Delete page</button>
       </div>}

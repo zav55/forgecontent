@@ -46,3 +46,16 @@ Deno.test("card PNG converts to a JPEG Instagram accepts", async () => {
   assertEquals([png.width, png.height], [1080, 1350]);
   await Deno.writeFile("/tmp/fc-card-test.jpg", out.data);
 });
+
+Deno.test("queue learning ranks creators like the ones you message higher", async () => {
+  const { learnedScore } = await import("./fc_queue.ts");
+  const history = [
+    ...Array(8).fill(0).map(() => ({ followers: 20000, engagement: 0.04, status: "sent" })),
+    ...Array(8).fill(0).map(() => ({ followers: 900000, engagement: 0.005, status: "skipped" })),
+  ];
+  const liked = learnedScore(history, { followers: 35000, engagement: 0.045 });
+  const disliked = learnedScore(history, { followers: 700000, engagement: 0.004 });
+  assert(liked > 0.8, `liked ${liked}`);
+  assert(disliked < 0.2, `disliked ${disliked}`);
+  assertEquals(learnedScore([], { followers: 1, engagement: 0.1 }), 0.5);
+});

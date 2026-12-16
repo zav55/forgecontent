@@ -6,9 +6,10 @@ import { Sheet } from "./components/Sheet";
 import { SignIn } from "./screens/SignIn";
 import { Today } from "./screens/Today";
 import { Pages } from "./screens/Pages";
-import { Soon } from "./screens/Soon";
 import { Research } from "./screens/Research";
 import { Queue } from "./screens/Queue";
+import { Insights } from "./screens/Insights";
+import { LinkPublic } from "./screens/LinkPublic";
 import { useToast } from "./components/Toast";
 import { Settings } from "./screens/Settings";
 import { syncTimezone } from "./lib/data";
@@ -24,6 +25,13 @@ const TABS: { key: Tab; label: string; icon: IconName }[] = [
 ];
 
 export function App() {
+  // Public bio-link pages (/l/<slug>) need no sign-in.
+  const linkSlug = /^\/l\/([a-z0-9-]{3,40})\/?$/.exec(location.pathname)?.[1];
+  if (linkSlug) return <LinkPublic slug={linkSlug} />;
+  return <SignedInApp />;
+}
+
+function SignedInApp() {
   const [gate, setGate] = useState<Gate>({ state: "loading" });
 
   async function boot() {
@@ -91,11 +99,11 @@ function Shell({ email, onSignOut }: { email: string; onSignOut: () => void }) {
       </header>
 
       <main className="main">
-        {tab === "today" && <Today key="today" goPages={() => go("pages")} openSettings={() => setSettings(true)} />}
+        {tab === "today" && <Today key="today" goPages={() => go("pages")} openSettings={() => setSettings(true)} goInsights={() => go("insights")} />}
         {tab === "pages" && <Pages key="pages" />}
         {tab === "queue" && <Queue key="queue" />}
         {tab === "research" && <Research key="research" goPages={() => go("pages")} goToday={() => go("today")} />}
-        {tab === "insights" && <Soon key="insights" icon="insights" title="Insights" text="Reach per page, best and worst post, and your weekly report. Arrives in phase 4." />}
+        {tab === "insights" && <Insights key="insights" goPages={() => go("pages")} />}
       </main>
 
       <nav className="nav" aria-label="Main">
