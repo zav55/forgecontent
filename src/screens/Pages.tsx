@@ -203,9 +203,9 @@ function PageSetup({ page, onBack, onSaved, onDeleted }: { page: Page; onBack: (
               <span className="hint">Strong weeks move to 2 a day on their own; new pages start at 1.</span>
             </div>
             <div className="field">
-              <div className="spread"><span className="label">Copied quotes</span><span className="mono muted">{Math.round(Number(f.copy_ratio) * 100)}% copied · {100 - Math.round(Number(f.copy_ratio) * 100)}% original</span></div>
+              <div className="spread"><span className="label">Copied quotes</span><span className="mono muted">{Math.round(Number(f.copy_ratio) * 100)}%</span></div>
               <input type="range" className="range" min={0} max={50} step={5} value={Math.round(Number(f.copy_ratio) * 100)} onChange={(e) => set("copy_ratio", Number(e.target.value) / 100)} />
-              <span className="hint">Never above half. Instagram hides pages that mostly repost.</span>
+              <span className="hint">The rest are original lines. Never above half: Instagram hides pages that mostly repost.</span>
             </div>
           </div>
           <div className="form-group">

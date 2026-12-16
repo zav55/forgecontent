@@ -8,6 +8,8 @@ import { Today } from "./screens/Today";
 import { Pages } from "./screens/Pages";
 import { Soon } from "./screens/Soon";
 import { Research } from "./screens/Research";
+import { Queue } from "./screens/Queue";
+import { useToast } from "./components/Toast";
 import { Settings } from "./screens/Settings";
 import { syncTimezone } from "./lib/data";
 
@@ -56,7 +58,21 @@ function Shell({ email, onSignOut }: { email: string; onSignOut: () => void }) {
   const [tab, setTab] = useState<Tab>("today");
   const [scrolled, setScrolled] = useState(false);
   const [settings, setSettings] = useState(false);
+  const toast = useToast();
   useEffect(() => { syncTimezone().catch(() => null); }, []);
+  // Back from Facebook Login (fc_ig_callback adds #ig=...).
+  useEffect(() => {
+    const m = /ig=([a-z]+)(?:&n=(\d+))?/.exec(location.hash);
+    if (!m) return;
+    history.replaceState(null, "", location.pathname);
+    const msg: Record<string, string> = {
+      connected: `Instagram connected${m[2] && m[2] !== "1" ? ` (${m[2]} accounts)` : ""}`,
+      none: "No Instagram business account was found on those Facebook Pages.",
+      cancelled: "Connecting was cancelled.", expired: "That took too long. Try connecting again.", error: "Instagram didn't connect. Try again.",
+    };
+    toast(msg[m[1]] || msg.error);
+    setTab("pages");
+  }, [toast]);
   useEffect(() => {
     const on = () => setScrolled(window.scrollY > 4);
     window.addEventListener("scroll", on, { passive: true });
@@ -77,7 +93,7 @@ function Shell({ email, onSignOut }: { email: string; onSignOut: () => void }) {
       <main className="main">
         {tab === "today" && <Today key="today" goPages={() => go("pages")} openSettings={() => setSettings(true)} />}
         {tab === "pages" && <Pages key="pages" />}
-        {tab === "queue" && <Soon key="queue" icon="queue" title="Queue" text="Creators who comment on your posts will show up here with a ready message to send by hand. Arrives in phase 3." />}
+        {tab === "queue" && <Queue key="queue" />}
         {tab === "research" && <Research key="research" goPages={() => go("pages")} goToday={() => go("today")} />}
         {tab === "insights" && <Soon key="insights" icon="insights" title="Insights" text="Reach per page, best and worst post, and your weekly report. Arrives in phase 4." />}
       </main>
