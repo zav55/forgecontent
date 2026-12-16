@@ -1,0 +1,7 @@
+# Only the Forge Content functions. The project itself (vlemfxzahhvrkegdorpp) is shared with ForgeOS:
+# deploy functions by name, never `supabase functions deploy` without a name.
+project_id = "vlemfxzahhvrkegdorpp"
+
+[functions.fc_render]
+verify_jwt = true
+static_files = ["./functions/fc_render/fonts/*.ttf", "./functions/fc_render/resvg.wasm"]

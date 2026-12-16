@@ -8,3 +8,6 @@ Part of the Forge community (launch ~Dec 29, 2026).
 - Locked card design: [design/](design/)
 - Card template: [templates/card.html](templates/card.html)
 - Sample renderer: [scripts/render_samples.py](scripts/render_samples.py)
+
+## Developing
+See [CLAUDE.md](CLAUDE.md) for how to run, deploy and test.
