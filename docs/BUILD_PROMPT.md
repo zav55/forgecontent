@@ -18,9 +18,13 @@ Dark purple theme, Inter font, gradient buttons (`--p:#7b5cf6`, `--p2:#22d3ee`).
 
 ## Build in phases. Stop after each phase, show me how to test it, list any secrets or setup I must do, and wait for my OK.
 1. **Phase 1 — usable by hand:** tables, login, Pages (Setup tab: name, handle, picture upload, theme, agent notes, fonts, card look), card renderer, Today screen. I can type a quote (+ optional author) and get the card, the reel, Download, Copy caption, Edit text.
-2. **Phase 2 — the agent:** References tab, research via Business Discovery (each reference every 2–3 days), outlier ranking (engagement vs followers), quote reading + quote bank (no repeats, never the same quote on two pages), original lines, captions + hashtags, copied-vs-original ratio (default 50/50, copied never above half), 4 AM daily job, Research screen, "New one" button.
+2. **Phase 2 — the agent:** References tab, research via Business Discovery (each reference every 2–3 days; shared cache so a reference used by many users is pulled once), outlier ranking (engagement vs followers), quote reading + quote bank (no repeats, never the same quote on two pages), original lines, captions + hashtags, copied-vs-original ratio (default 50/50, copied never above half), 4 AM daily job, Research screen, "New one" button.
 3. **Phase 3 — Instagram connect + posting + Queue:** Connect Instagram, Approve / Approve all, auto-post approved images at the page's times, reels stay "post by hand", hourly comment check → free Business Discovery check against my rules → Queue with ready DM, daily cap per page.
-4. **Phase 4 — Insights:** reach per page, best/worst post, copied-vs-original meter, health dot, weekly report, cost meter, 8 AM notification, strong pages move to 2 posts a day.
+4. **Phase 4 — Insights (launch items from the spec's Feature roadmap):** reach per page, best/worst post, copied-vs-original meter, health dot, weekly report, cost meter, 8 AM notification, strong pages move to 2 posts a day.
+
+5. **Phase 5 — after launch (only after my OK):** the roadmap items marked "Right after launch" (week planner, link page per Instagram page, full commenter-queue learning), then "After launch" and "Later" items in order.
+
+Gemini image posts are OFF by default; a page turns them on only with the user's own Gemini key.
 
 ## Rules (do / don't)
 - DO read existing files before changing them. DON'T add features that aren't in the spec.
