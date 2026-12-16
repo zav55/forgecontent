@@ -3,13 +3,13 @@
 import { readFile, mkdir, writeFile } from "node:fs/promises";
 import satori from "satori";
 import { initWasm, Resvg } from "@resvg/resvg-wasm";
-import { cardTree } from "../supabase/functions/fc_render/card.ts";
+import { cardTree } from "../supabase/functions/_shared/fc_card_layout.ts";
 
-const dir = new URL("../supabase/functions/fc_render/", import.meta.url);
+const dir = new URL("../supabase/functions/_shared/fc_assets/", import.meta.url);
 await initWasm(await readFile(new URL("resvg.wasm", dir)));
 const fonts = [
-  { name: "Inter", data: await readFile(new URL("fonts/Inter-Regular.ttf", dir)), weight: 400 as const, style: "normal" as const },
-  { name: "Inter", data: await readFile(new URL("fonts/Inter-Bold.ttf", dir)), weight: 700 as const, style: "normal" as const },
+  { name: "Inter", data: await readFile(new URL("Inter-Regular.ttf", dir)), weight: 400 as const, style: "normal" as const },
+  { name: "Inter", data: await readFile(new URL("Inter-Bold.ttf", dir)), weight: 700 as const, style: "normal" as const },
 ];
 await mkdir("out", { recursive: true });
 const samples = [

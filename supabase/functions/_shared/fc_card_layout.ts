@@ -1,5 +1,5 @@
 // The locked Forge Content quote card (templates/card.html) as a satori tree.
-// Pure: no imports, so the edge function and scripts/card_test.ts share it.
+// Pure: no imports, so edge functions, scripts/card_test.ts and the app (initials) share it.
 // Sizes and colours below are copied from templates/card.html; change them there first.
 
 export type CardInput = {
