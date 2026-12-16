@@ -6,11 +6,21 @@ export type Page = {
   id: string; name: string; handle: string; avatar_path: string | null; theme: string; agent_notes: string;
   name_font: FontSetting; quote_font: FontSetting; card_bg: string; card_text: string; quote_size: number; created_at: string;
   posts_per_day: number; copy_ratio: number; caption_style: string; hashtags: string; gemini_images: boolean; gemini_per_week: number;
+  post_times: string[]; auto_post: boolean; reels_mode: "by_hand" | "auto"; dm_cap: number;
 };
 export type Post = {
   id: string; page_id: string; for_date: string; kind: "card" | "gemini"; quote: string; author: string | null; caption: string;
-  status: "ready" | "scheduled" | "posted" | "by_hand"; image_url: string | null; created_at: string; made_by: "hand" | "agent";
+  status: "ready" | "scheduled" | "publishing" | "posted" | "by_hand" | "failed"; image_url: string | null; created_at: string; made_by: "hand" | "agent";
+  scheduled_at: string | null; posted_at: string | null; permalink: string | null; post_error: string | null;
+  reel_status: "by_hand" | "scheduled" | "processing" | "posted" | "failed"; reel_url: string | null;
 };
+export type IgAccount = { id: string; page_id: string | null; ig_user_id: string; username: string; name: string; picture_url: string | null; followers: number | null; status: "ok" | "broken" };
+export type QueueItem = {
+  id: string; page_id: string; username: string; name: string | null; picture_url: string | null; followers: number | null; engagement: number | null;
+  last_post_at: string | null; bio: string | null; comment_text: string | null; post_permalink: string | null; dm_text: string;
+  status: "new" | "sent" | "skipped" | "saved"; score: number | null; created_at: string; acted_at: string | null;
+};
+export type Rules = { min_followers: number; max_followers: number; active_days: number; bio_include: string; bio_skip: string };
 export type Reference = { id: string; page_id: string; username: string; flag: "quiet" | "dropping" | "not_found" | "personal" | null; created_at: string };
 export type RefAccount = { username: string; name: string | null; picture_url: string | null; followers: number | null; status: string; last_post_at: string | null; fetched_at: string | null };
 export type RefPost = {
@@ -18,7 +28,7 @@ export type RefPost = {
   likes: number; comments: number; posted_at: string | null; score: number; is_quote: boolean | null; quote: string | null; quote_author: string | null;
 };
 export type Quote = { id: string; page_id: string | null; text: string; author: string | null; origin: "copied" | "original"; score: number; status: "bank" | "used" | "skipped"; source_url: string | null; created_at: string };
-export type Settings = { user_id: string; timezone: string; gemini_key_hint: string | null };
+export type Settings = { user_id: string; timezone: string; gemini_key_hint: string | null; queue_rules?: Rules; dm_notes?: string };
 
 export const today = () => {
   const d = new Date();
@@ -131,7 +141,7 @@ export async function agent<T = Record<string, unknown>>(action: string, body: R
 }
 
 export async function getSettings(): Promise<Settings | null> {
-  const { data } = await sb.from("fc_settings").select("user_id,timezone,gemini_key_hint").maybeSingle();
+  const { data } = await sb.from("fc_settings").select("user_id,timezone,gemini_key_hint,queue_rules,dm_notes").maybeSingle();
   return data as Settings | null;
 }
 
@@ -195,4 +205,55 @@ export async function skipQuote(id: string) {
 export async function pageNotes(pageId: string): Promise<string[]> {
   const { data } = await sb.from("fc_page_notes").select("working").eq("page_id", pageId).maybeSingle();
   return (data?.working as string[]) || [];
+}
+
+export async function listIgAccounts(): Promise<IgAccount[]> {
+  const { data } = await sb.from("fc_ig_accounts").select("id,page_id,ig_user_id,username,name,picture_url,followers,status").order("username");
+  return (data || []) as IgAccount[];
+}
+
+export async function markPosted(id: string) {
+  const { error } = await sb.from("fc_posts").update({ status: "posted" }).eq("id", id);
+  if (error) throw friendly("We couldn't update the post.");
+}
+
+export async function unapprove(id: string) {
+  const { error } = await sb.from("fc_posts").update({ status: "ready" }).eq("id", id);
+  if (error) throw friendly("We couldn't take the approval back.");
+}
+
+// Uploads a browser-made mp4 reel so an auto-reels page can post it.
+export async function uploadReel(postId: string, blob: Blob) {
+  const path = `${await uid()}/${postId}-${Date.now()}.mp4`;
+  const { error } = await sb.storage.from("fc_reels").upload(path, blob, { contentType: "video/mp4" });
+  if (error) throw friendly("The reel didn't upload.");
+  await agent("reel_uploaded", { post_id: postId, path });
+}
+
+export async function listQueue(status: QueueItem["status"]): Promise<QueueItem[]> {
+  const { data, error } = await sb.from("fc_queue").select("*").eq("status", status)
+    .order(status === "new" ? "score" : "acted_at", { ascending: false, nullsFirst: false }).order("created_at", { ascending: false }).limit(100);
+  if (error) throw friendly("We couldn't load the queue.");
+  return data as QueueItem[];
+}
+
+export async function queueCounts(): Promise<{ found: number; sent: number }> {
+  const start = new Date(); start.setHours(0, 0, 0, 0);
+  const [f, s] = await Promise.all([
+    sb.from("fc_queue").select("id", { count: "exact", head: true }).gte("created_at", start.toISOString()),
+    sb.from("fc_queue").select("id", { count: "exact", head: true }).eq("status", "sent").gte("acted_at", start.toISOString()),
+  ]);
+  return { found: f.count || 0, sent: s.count || 0 };
+}
+
+export async function setQueue(id: string, patch: Partial<Pick<QueueItem, "status" | "dm_text">>) {
+  const body: Record<string, unknown> = { ...patch };
+  if (patch.status) body.acted_at = new Date().toISOString();
+  const { error } = await sb.from("fc_queue").update(body).eq("id", id);
+  if (error) throw friendly("We couldn't update that creator.");
+}
+
+export async function saveRules(userId: string, rules: Rules, dmNotes: string) {
+  const { error } = await sb.from("fc_settings").update({ queue_rules: rules, dm_notes: dmNotes }).eq("user_id", userId);
+  if (error) throw friendly("We couldn't save your rules.");
 }

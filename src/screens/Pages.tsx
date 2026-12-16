@@ -6,12 +6,14 @@ import { Sheet } from "../components/Sheet";
 import { useToast } from "../components/Toast";
 import { avatarUrl, createPage, deletePage, getSettings, listPages, normHandle, removeFile, updatePage, uploadFile, type FontSetting, type Page } from "../lib/data";
 import { References } from "./page/References";
+import { Connect } from "./page/Connect";
 
-type PageTab = "setup" | "references" | "schedule";
+type PageTab = "setup" | "references" | "schedule" | "connect";
 const PAGE_TABS: { key: PageTab; label: string }[] = [
   { key: "setup", label: "Setup" },
   { key: "references", label: "References" },
   { key: "schedule", label: "Schedule" },
+  { key: "connect", label: "Connect" },
 ];
 
 export function Pages() {
@@ -115,7 +117,8 @@ function PageSetup({ page, onBack, onSaved, onDeleted }: { page: Page; onBack: (
   useEffect(() => () => { if (avatarFile && avatarPreview) URL.revokeObjectURL(avatarPreview); }, [avatarFile, avatarPreview]);
 
   const dirty = avatarFile || fontFiles.name || fontFiles.quote ||
-    (["name", "handle", "theme", "agent_notes", "card_bg", "card_text", "quote_size", "caption_style", "hashtags", "gemini_images", "gemini_per_week", "posts_per_day", "copy_ratio"] as const).some((k) => f[k] !== page[k]) ||
+    (["name", "handle", "theme", "agent_notes", "card_bg", "card_text", "quote_size", "caption_style", "hashtags", "gemini_images", "gemini_per_week", "posts_per_day", "copy_ratio", "auto_post", "reels_mode", "dm_cap"] as const).some((k) => f[k] !== page[k]) ||
+    f.post_times.join() !== page.post_times.join() ||
     JSON.stringify(f.name_font) !== JSON.stringify(page.name_font) || JSON.stringify(f.quote_font) !== JSON.stringify(page.quote_font);
 
   async function save() {
@@ -126,6 +129,7 @@ function PageSetup({ page, onBack, onSaved, onDeleted }: { page: Page; onBack: (
         card_bg: f.card_bg, card_text: f.card_text, quote_size: f.quote_size, name_font: f.name_font, quote_font: f.quote_font,
         caption_style: f.caption_style, hashtags: f.hashtags, gemini_images: f.gemini_images && hasKey, gemini_per_week: f.gemini_per_week,
         posts_per_day: f.posts_per_day, copy_ratio: Math.min(0.5, Number(f.copy_ratio)),
+        auto_post: f.auto_post, reels_mode: f.reels_mode, dm_cap: f.dm_cap, post_times: [...new Set(f.post_times)].sort(),
       };
       if (avatarFile) patch.avatar_path = await uploadFile("fc_avatars", page.id, "avatar", avatarFile);
       for (const which of ["name", "quote"] as const) {
@@ -189,6 +193,7 @@ function PageSetup({ page, onBack, onSaved, onDeleted }: { page: Page; onBack: (
       </div>
 
       {tab === "references" && <References page={page} />}
+      {tab === "connect" && <Connect page={page} onChanged={() => null} />}
       {tab === "schedule" && (
         <div className="stack rise" style={{ marginTop: 20, gap: 20 }}>
           <div className="form-group">
@@ -201,6 +206,37 @@ function PageSetup({ page, onBack, onSaved, onDeleted }: { page: Page; onBack: (
               <div className="spread"><span className="label">Copied quotes</span><span className="mono muted">{Math.round(Number(f.copy_ratio) * 100)}% copied · {100 - Math.round(Number(f.copy_ratio) * 100)}% original</span></div>
               <input type="range" className="range" min={0} max={50} step={5} value={Math.round(Number(f.copy_ratio) * 100)} onChange={(e) => set("copy_ratio", Number(e.target.value) / 100)} />
               <span className="hint">Never above half. Instagram hides pages that mostly repost.</span>
+            </div>
+          </div>
+          <div className="form-group">
+            <div className="field">
+              <span className="label">Posting times</span>
+              {f.post_times.map((t, i) => (
+                <div className="row" key={i}>
+                  <input type="time" className="input mono" value={t} onChange={(e) => set("post_times", f.post_times.map((x, j) => (j === i ? e.target.value : x)))} />
+                  {f.post_times.length > 1 && <button className="icon-btn" aria-label="Remove time" onClick={() => set("post_times", f.post_times.filter((_, j) => j !== i))}><Icon name="close" /></button>}
+                </div>
+              ))}
+              {f.post_times.length < 3 && <button className="btn btn-ghost btn-sm" style={{ alignSelf: "flex-start" }} onClick={() => set("post_times", [...f.post_times, "18:00"])}><Icon name="plus" />Add a time</button>}
+            </div>
+            <div className="spread">
+              <div><div className="label" style={{ color: "var(--ink)" }}>Auto-post approved images</div><div className="hint">Off: approved posts wait for you to post by hand.</div></div>
+              <button role="switch" aria-checked={f.auto_post} aria-label="Auto-post" className={`switch${f.auto_post ? " on" : ""}`} onClick={() => set("auto_post", !f.auto_post)} />
+            </div>
+            <div className="field">
+              <span className="label">Reels</span>
+              <div className="seg">
+                <button className={f.reels_mode === "by_hand" ? "on" : ""} onClick={() => set("reels_mode", "by_hand")}>By hand + sound</button>
+                <button className={f.reels_mode === "auto" ? "on" : ""} onClick={() => set("reels_mode", "auto")}>Auto (silent)</button>
+              </div>
+              <span className="hint">By hand you can add a trending sound in Instagram, which gets more reach. Auto needs the app open when you approve.</span>
+            </div>
+          </div>
+          <div className="form-group">
+            <div className="field">
+              <div className="spread"><span className="label">Queue: creators per day</span><span className="mono muted">{f.dm_cap}</span></div>
+              <input type="range" className="range" min={0} max={100} step={5} value={f.dm_cap} onChange={(e) => set("dm_cap", Number(e.target.value))} />
+              <span className="hint">The most commenters a day this page adds to your Queue.</span>
             </div>
           </div>
         </div>

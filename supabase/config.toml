@@ -11,3 +11,7 @@ static_files = ["./functions/_shared/fc_assets/*"]
 [functions.fc_agent]
 verify_jwt = false
 static_files = ["./functions/_shared/fc_assets/*"]
+
+# Facebook Login redirects the browser here (no JWT); the signed state proves who started the connect.
+[functions.fc_ig_callback]
+verify_jwt = false
