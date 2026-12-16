@@ -6,6 +6,7 @@ import { Sheet } from "../components/Sheet";
 import { useToast } from "../components/Toast";
 import { avatarUrl, createPage, deletePage, getSettings, listPages, normHandle, removeFile, updatePage, uploadFile, type FontSetting, type Page } from "../lib/data";
 import { References } from "./page/References";
+import { pageHealth, type Health } from "../lib/insights";
 import { Connect } from "./page/Connect";
 
 type PageTab = "setup" | "references" | "schedule" | "connect";
@@ -22,9 +23,10 @@ export function Pages() {
   const [open, setOpen] = useState<Page | null>(null);
   const [adding, setAdding] = useState(false);
 
+  const [health, setHealth] = useState<Record<string, { health: Health; reasons: string[] }>>({});
   async function load() {
     setErr("");
-    try { setPages(await listPages()); } catch (e) { setErr((e as Error).message); setPages([]); }
+    try { const p = await listPages(); setPages(p); pageHealth(p).then(setHealth).catch(() => null); } catch (e) { setErr((e as Error).message); setPages([]); }
   }
   useEffect(() => { load(); }, []);
 
@@ -67,7 +69,8 @@ export function Pages() {
                 <div style={{ fontWeight: 600 }}>{p.name}</div>
                 <div className="muted" style={{ fontSize: 13.5 }}>{p.handle || "No handle yet"}</div>
               </div>
-              <span className="chev"><Icon name="chev" size={18} /></span>
+              {health[p.id] && <span className={`mark ${health[p.id].health}`} title={health[p.id].reasons.join(" · ")} style={{ marginLeft: "auto" }} />}
+              <span className="chev" style={{ marginLeft: health[p.id] ? 8 : "auto" }}><Icon name="chev" size={18} /></span>
             </button>
           ))}
         </div>

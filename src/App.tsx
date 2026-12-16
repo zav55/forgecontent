@@ -6,9 +6,9 @@ import { Sheet } from "./components/Sheet";
 import { SignIn } from "./screens/SignIn";
 import { Today } from "./screens/Today";
 import { Pages } from "./screens/Pages";
-import { Soon } from "./screens/Soon";
 import { Research } from "./screens/Research";
 import { Queue } from "./screens/Queue";
+import { Insights } from "./screens/Insights";
 import { useToast } from "./components/Toast";
 import { Settings } from "./screens/Settings";
 import { syncTimezone } from "./lib/data";
@@ -95,7 +95,7 @@ function Shell({ email, onSignOut }: { email: string; onSignOut: () => void }) {
         {tab === "pages" && <Pages key="pages" />}
         {tab === "queue" && <Queue key="queue" />}
         {tab === "research" && <Research key="research" goPages={() => go("pages")} goToday={() => go("today")} />}
-        {tab === "insights" && <Soon key="insights" icon="insights" title="Insights" text="Reach per page, best and worst post, and your weekly report. Arrives in phase 4." />}
+        {tab === "insights" && <Insights key="insights" goPages={() => go("pages")} />}
       </main>
 
       <nav className="nav" aria-label="Main">
