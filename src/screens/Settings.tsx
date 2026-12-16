@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Icon } from "../components/Icon";
 import { useToast } from "../components/Toast";
 import { agent, getSettings, type Settings as S } from "../lib/data";
+import { Notify } from "./settings/Notify";
 
 // Settings: Gemini key (saved encrypted on the server, never shown again), account, sign out.
 export function Settings({ email, onSignOut, extra }: { email: string; onSignOut: () => void; extra?: React.ReactNode }) {
@@ -46,6 +47,7 @@ export function Settings({ email, onSignOut, extra }: { email: string; onSignOut
           </>
         )}
       </div>
+      <Notify />
       {extra}
       <div className="list">
         <div className="list-item"><span className="muted">Signed in as</span><span style={{ marginLeft: "auto" }}>{email}</span></div>

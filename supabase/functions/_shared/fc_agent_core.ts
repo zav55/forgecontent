@@ -177,6 +177,7 @@ export async function researchPage(userId: string, pageId: string, force = false
       await admin.from("fc_page_notes").upsert({ page_id: pageId, user_id: userId, working: (out.points || []).slice(0, 3), updated_at: new Date().toISOString() });
     } catch (e) { console.warn("whats_working failed", (e as Error).message); }
   }
+  await import("./fc_roadmap.ts").then((m) => m.detectTrends(userId, pageId)).catch((e) => console.warn("trends failed", e.message));
   await admin.from("fc_runs").upsert({ user_id: userId, page_id: pageId, for_date: new Date().toISOString().slice(0, 10), kind: "research" });
   return { ok: true };
 }
@@ -204,9 +205,10 @@ async function ownBest(pageId: string): Promise<string[]> {
 }
 
 export async function writeOriginals(userId: string, page: Row, count: number, likeThis?: string, topic?: string): Promise<string[]> {
-  const [examples, best, { data: recent }] = await Promise.all([
+  const [examples, best, { data: recent }, shapes] = await Promise.all([
     inspiration(page.id), ownBest(page.id).catch(() => [] as string[]),
     admin.from("fc_posts").select("quote").eq("page_id", page.id).order("created_at", { ascending: false }).limit(30),
+    import("./fc_roadmap.ts").then((m) => m.communityTemplates()).catch(() => [] as string[]),
   ]);
   const out = await aiJson<{ lines: string[] }>(userId, "write_original", {
     system: "You write short original lines for an Instagram quote page: one to three sentences, plain everyday words, " +
@@ -218,6 +220,7 @@ export async function writeOriginals(userId: string, page: Row, count: number, l
       likeThis ? `Write on the same idea as this line, in completely different words:\n${likeThis}` : "",
       examples.length ? `Lines that perform well in this niche (for style only, do not reuse):\n- ${examples.join("\n- ")}` : "",
       best.length ? `This page's own best posts (do more like these, without repeating them):\n- ${best.join("\n- ")}` : "",
+      shapes.length ? `Line shapes that work across the community (structure only, fill with your own words):\n- ${shapes.join("\n- ")}` : "",
       recent?.length ? `Already posted on this page (do not repeat ideas):\n- ${recent.map((r) => r.quote).join("\n- ")}` : "",
       `Write ${count} new line${count > 1 ? "s" : ""}.`,
     ].filter(Boolean).join("\n\n"),
@@ -378,7 +381,12 @@ export async function makeDay(userId: string, pageId: string, date: string, opts
     total++;
   }
   const originalsNeeded = plan.filter((p) => p !== "copied").length;
-  const lines = originalsNeeded ? await writeOriginals(userId, page, originalsNeeded) : [];
+  // Trend alert: a topic rising across the references gets one priority original post.
+  const trend = originalsNeeded ? await import("./fc_roadmap.ts").then((m) => m.takeTrend(pageId)).catch(() => null) : null;
+  const lines = [
+    ...(trend ? await writeOriginals(userId, page, 1, undefined, trend) : []),
+    ...(originalsNeeded - (trend ? 1 : 0) > 0 ? await writeOriginals(userId, page, originalsNeeded - (trend ? 1 : 0)) : []),
+  ];
   const slots: Slot[] = [];
   let bi = 0, li = 0;
   for (const p of plan) {
@@ -397,6 +405,7 @@ export async function newOne(userId: string, postId: string) {
   const { data: post } = await admin.from("fc_posts").select("*").eq("id", postId).eq("user_id", userId).maybeSingle();
   if (!post) throw new UserError("Post not found.");
   if (post.status === "posted" || post.status === "scheduled") throw new UserError("This post is already approved.");
+  if (post.kind === "carousel") throw new UserError("Make a new carousel instead.");
   const page = await getPage(userId, post.page_id);
   let quote: string, author: string | null = null, quoteId: string | null = null;
   const next = post.author ? (await nextBankQuotes(page.id, 1, post.quote_id ? [post.quote_id] : []))[0] : null;

@@ -27,19 +27,20 @@ function fire(body: Record<string, unknown>) {
 async function tick() {
   const [{ data: pages }, { data: settings }] = await Promise.all([
     admin.from("fc_pages").select("id,user_id"),
-    admin.from("fc_settings").select("user_id,timezone"),
+    admin.from("fc_settings").select("user_id,timezone,notify_on,notify_hour"),
   ]);
-  const tz = Object.fromEntries((settings || []).map((s) => [s.user_id, s.timezone]));
+  const byUserSettings = Object.fromEntries((settings || []).map((s) => [s.user_id, s]));
   const jobs: Promise<unknown>[] = [];
   const byUser = new Map<string, string[]>();
   for (const p of pages || []) byUser.set(p.user_id, [...(byUser.get(p.user_id) || []), p.id]);
   for (const [userId, pageIds] of byUser) {
-    const local = localParts(tz[userId] || "UTC");
+    const st = byUserSettings[userId];
+    const local = localParts(st?.timezone || "UTC");
     for (const pageId of pageIds) {
       if (local.hour === 2) jobs.push(fire({ action: "cron_research", user_id: userId, page_id: pageId }));
       if (local.hour === 4) jobs.push(fire({ action: "cron_make", user_id: userId, page_id: pageId, date: local.date }));
     }
-    jobs.push(...cronHooks(fire, userId, pageIds, local));
+    jobs.push(...cronHooks(fire, userId, pageIds, local, { notify_on: !!st?.notify_on, notify_hour: st?.notify_hour ?? 8 }));
   }
   EdgeRuntime.waitUntil(Promise.all(jobs));
   return { fired: jobs.length };

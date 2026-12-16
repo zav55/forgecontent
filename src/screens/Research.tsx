@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Icon } from "../components/Icon";
 import { useToast } from "../components/Toast";
-import { agent, listPages, listQuotes, listReferences, pageNotes, skipQuote, topRefPosts, type Page, type Quote, type RefPost } from "../lib/data";
+import { agent, listPages, listQuotes, listReferences, listTemplates, listTrends, pageNotes, skipQuote, topRefPosts, type Page, type Quote, type RefPost, type Trend } from "../lib/data";
 
 const compact = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${(n / 1e3).toFixed(n >= 1e4 ? 0 : 1)}K` : String(n));
 
@@ -12,6 +12,8 @@ export function Research({ goPages, goToday }: { goPages: () => void; goToday: (
   const [posts, setPosts] = useState<RefPost[] | null>(null);
   const [quotes, setQuotes] = useState<Quote[]>([]);
   const [notes, setNotes] = useState<string[]>([]);
+  const [trends, setTrends] = useState<Trend[]>([]);
+  const [shapes, setShapes] = useState<{ pattern: string; why: string | null }[]>([]);
   const [refCount, setRefCount] = useState(0);
   const [refreshing, setRefreshing] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -24,8 +26,8 @@ export function Research({ goPages, goToday }: { goPages: () => void; goToday: (
     const refs = await listReferences(id).catch(() => []);
     setRefCount(refs.length);
     const names = refs.map((r) => r.username);
-    const [p, q, n] = await Promise.all([topRefPosts(names), listQuotes(id), pageNotes(id)]);
-    setPosts(p); setQuotes(q); setNotes(n);
+    const [p, q, n, t, sh] = await Promise.all([topRefPosts(names), listQuotes(id), pageNotes(id), listTrends(id), listTemplates()]);
+    setPosts(p); setQuotes(q); setNotes(n); setTrends(t); setShapes(sh);
   }
   useEffect(() => { if (pageId) load(pageId); }, [pageId]);
 
@@ -69,6 +71,24 @@ export function Research({ goPages, goToday }: { goPages: () => void; goToday: (
       {problem === "needs_instagram" && <Notice text="Connect an Instagram account first. Research uses Instagram's official API through your own account." action="Pages → Connect" onClick={goPages} />}
       {(problem === "no_references" || (posts && refCount === 0)) && <Notice text="This page has no reference accounts yet." action="Add references" onClick={goPages} />}
 
+      {trends.length > 0 && (
+        <section className="section">
+          <div className="h2" style={{ marginBottom: 10 }}>Trend alert</div>
+          <div className="list rise">
+            {trends.map((t) => (
+              <div className="quote-row" key={t.id}>
+                <div className="spread"><span style={{ fontWeight: 600 }}>{t.topic}</span><span className="muted" style={{ fontSize: 13 }}><span className="mono">{t.accounts}</span> accounts</span></div>
+                {t.note && <span className="hint">{t.note}</span>}
+                <button className="btn btn-secondary btn-sm" style={{ alignSelf: "flex-start" }} disabled={busyId === t.id || !pageId}
+                  onClick={() => run(t.id, "write_like", { page_id: pageId, text: `A post about: ${t.topic}` }, "Your new card is on Today")}>
+                  {busyId === t.id ? <span className="spinner" /> : <Icon name="sparkle" />}Write on this
+                </button>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
       {notes.length > 0 && (
         <section className="section">
           <div className="h2" style={{ marginBottom: 10 }}>What's working</div>
@@ -100,6 +120,14 @@ export function Research({ goPages, goToday }: { goPages: () => void; goToday: (
           </div>
         )}
       </section>
+
+      {shapes.length > 0 && (
+        <section className="section">
+          <div className="h2" style={{ marginBottom: 4 }}>Proven across the community</div>
+          <p className="hint" style={{ marginBottom: 10 }}>Line shapes that did best for Forge members this week. No names, no copied words.</p>
+          <div className="list rise">{shapes.map((t, i) => <div className="quote-row" key={i}><span className="mono">{t.pattern}</span>{t.why && <span className="hint">{t.why}</span>}</div>)}</div>
+        </section>
+      )}
 
       <section className="section">
         <div className="spread" style={{ marginBottom: 10 }}><div className="h2">Quote bank</div><span className="muted mono" style={{ fontSize: 13 }}>{quotes.length}</span></div>
