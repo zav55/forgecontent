@@ -12,8 +12,15 @@ Locked card design: `design/` + `templates/card.html`. Don't change the card wit
   `forgeos_session_token` (kept in localStorage). Edge functions check it with
   `supabase/functions/_shared/fc_auth.ts` (same `SESSION_SIGNING_SECRET` as ForgeOS).
   Row-level security on every table scopes rows to `auth.uid()`.
-- Cards: `supabase/functions/fc_render` (satori + resvg-wasm, Inter bundled) → PNG in the public
-  `fc_posts` bucket. Layout lives in `fc_render/card.ts` (pure, shared with `scripts/card_test.ts`).
+- Cards: `_shared/fc_card.ts` (satori + resvg-wasm, Inter bundled in `_shared/fc_assets`) → PNG in the
+  public `fc_posts` bucket. Layout lives in `_shared/fc_card_layout.ts` (pure, shared with the app and
+  `scripts/card_test.ts`). Instagram gets a JPEG made at publish time (`fc_publish.ts`).
+- Edge functions: `fc_render` (draw a card), `fc_agent` (cron tick + every app action; extra actions in
+  `fc_agent/hooks.ts`), `fc_ig_callback` (Facebook Login redirect), `fc_link` (public bio-link page).
+  Shared modules in `supabase/functions/_shared/fc_*.ts`: agent core, AI (Gemini on the user's key →
+  Claude Haiku 5.5 fallback), Instagram Graph, publishing, Queue, insights, roadmap items.
+- Jobs: pg_cron calls `fc_agent` hourly (`tick` fans out per page in each user's time zone: 2 AM
+  research, 3 AM stats, 4 AM posts, Sunday week plan + report, morning push) and every 5 min (`publish`).
 - Reels: in the browser (`src/lib/reel.ts`, canvas + MediaRecorder, 1080×1920, 7 s, no audio).
 
 ## UI rules (owner's request)
@@ -38,12 +45,15 @@ Typecheck the edge function: `deno check supabase/functions/fc_render/index.ts`.
 - Database: apply `supabase/migrations/*.sql` in order (Supabase SQL editor, or `supabase db push`
   only after checking it won't touch ForgeOS migrations — prefer the SQL editor).
 - Edge functions, always by name (never a bare `supabase functions deploy`):
-  `supabase functions deploy fc_render --project-ref vlemfxzahhvrkegdorpp`
+  `supabase functions deploy fc_render fc_agent fc_ig_callback fc_link --project-ref vlemfxzahhvrkegdorpp`
   (`supabase/config.toml` bundles the fonts + resvg.wasm as static files).
+- Every secret, the Meta app and Vercel: see `docs/SETUP.md`.
 - Frontend: Vercel project pointed at this repo; env `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`.
 
 ## Test
 - `npm run build` and `npm run card:test` must pass; compare `out/*.png` with `design/`.
+- `deno check supabase/functions/*/index.ts` and
+  `deno test --allow-env --allow-read --allow-write --allow-net supabase/functions/_shared/fc_test.ts`.
 - Manual: sign in → Pages → Add page → Today → New card → Download / Copy caption / Edit / Download reel.
 
 ## Rules
