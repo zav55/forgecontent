@@ -86,7 +86,8 @@ async function app(userId: string, body: Record<string, unknown>) {
       return { post: await writeLike(userId, pageId, body.text) };
     case "set_gemini_key": {
       const key = String(body.key || "").trim();
-      if (!/^[A-Za-z0-9_\-]{20,80}$/.test(key)) throw new UserError("That doesn't look like a Gemini API key.");
+      // Classic "AIza…" keys and Google's newer "AQ.…" keys; Google itself confirms the key just below.
+      if (!/^[A-Za-z0-9_.\-]{20,300}$/.test(key)) throw new UserError("That doesn't look like a Gemini API key.");
       if (!(await testGeminiKey(key))) throw new UserError("Google didn't accept that key. Check it and try again.");
       await admin.from("fc_settings").upsert({ user_id: userId, gemini_key_enc: await encrypt(key), gemini_key_hint: key.slice(-4), gemini_blocked_until: null });
       return { ok: true, hint: key.slice(-4) };
