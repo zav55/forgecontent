@@ -77,14 +77,30 @@ export async function checkMembership(): Promise<Entitlement> {
   return ent;
 }
 
+// Plain-language sign-in errors: network problems, rate limits and bad addresses each say what to do.
+function codeError(error: { message?: string; status?: number; name?: string }): Error {
+  const msg = (error.message || "").toLowerCase();
+  if (error.name === "AuthRetryableFetchError" || error.status === 0 || msg.includes("fetch") || msg.includes("network"))
+    return new Error("Your browser couldn't reach the sign-in server. Check your connection, or pause ad/privacy blockers or VPN for this site, then try again.");
+  if (error.status === 429 || msg.includes("rate") || msg.includes("seconds"))
+    return new Error("A code was asked for just now. Wait a minute, then try again (or use the code already in your inbox).");
+  if (msg.includes("invalid") && msg.includes("email")) return new Error("That email address doesn't look right.");
+  return new Error(`We couldn't send the code (${error.message || "unknown error"}). Try again in a moment.`);
+}
+
 export async function sendCode(email: string) {
-  const { error } = await sb.auth.signInWithOtp({ email, options: { shouldCreateUser: true } });
-  if (error) throw new Error(error.message.includes("rate") ? "Too many codes asked for. Wait a minute and try again." : "We couldn't send the code. Check the email and try again.");
+  let result;
+  try { result = await sb.auth.signInWithOtp({ email, options: { shouldCreateUser: true } }); }
+  catch (e) { throw codeError(e as Error); } // the request never reached the server
+  if (result.error) throw codeError(result.error);
 }
 
 export async function verifyCode(email: string, code: string) {
   const { error } = await sb.auth.verifyOtp({ email, token: code, type: "email" });
-  if (error) throw new Error("That code didn't work. Check it, or ask for a new one.");
+  if (error) {
+    if (error.name === "AuthRetryableFetchError" || error.status === 0) throw codeError(error);
+    throw new Error("That code didn't work or has expired. Check it, or ask for a new one.");
+  }
 }
 
 export async function signOut() {
