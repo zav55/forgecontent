@@ -47,7 +47,11 @@ Typecheck the edge function: `deno check supabase/functions/fc_render/index.ts`.
 - Edge functions, always by name (never a bare `supabase functions deploy`):
   `supabase functions deploy fc_render fc_agent fc_ig_callback fc_link --project-ref vlemfxzahhvrkegdorpp`
   (`supabase/config.toml` bundles the fonts + resvg.wasm as static files).
-- Every secret, the Meta app and Vercel: see `docs/SETUP.md`.
+- Every secret, the Meta app and Vercel: see `docs/SETUP.md` (its Status section says what is live).
+- Without the CLI: `fc_agent` is deployed as `import "https://raw.githubusercontent.com/zav55/forgecontent/<commit>/supabase/functions/fc_agent/index.ts"`
+  (repo is public); smaller functions are deployed with their files. Card assets fall back to pinned URLs,
+  internal secrets to Vault (`public.fc_secret`). Self-tests: call `fc_agent` with the cron header and
+  `{"action":"selftest_render"}` / `{"action":"selftest_ai"}` (e.g. via `net.http_post` reading the Vault secret).
 - Frontend: Vercel project pointed at this repo; env `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`.
 
 ## Test

@@ -1,10 +1,13 @@
-// AES-GCM for user secrets at rest (Gemini keys, Instagram tokens). Key: FC_ENCRYPTION_KEY secret (any long random string).
+// AES-GCM for user secrets at rest (Gemini keys, Instagram tokens).
+// Key: FC_ENCRYPTION_KEY secret, else the fc_encryption_key Vault secret (any long random string).
+import { encryptionKey } from "./fc_secrets.ts";
 const enc = new TextEncoder(), dec = new TextDecoder();
 let keyP: Promise<CryptoKey> | null = null;
 function key(): Promise<CryptoKey> {
-  const secret = Deno.env.get("FC_ENCRYPTION_KEY") || "";
-  if (secret.length < 32) throw new Error("FC_ENCRYPTION_KEY missing or too short");
-  keyP ??= crypto.subtle.digest("SHA-256", enc.encode(secret)).then((raw) => crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["encrypt", "decrypt"]));
+  keyP ??= encryptionKey().then((secret) => {
+    if (secret.length < 32) { keyP = null; throw new Error("encryption key missing or too short"); }
+    return crypto.subtle.digest("SHA-256", enc.encode(secret));
+  }).then((raw) => crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["encrypt", "decrypt"]));
   return keyP;
 }
 const b64 = (b: Uint8Array) => btoa(String.fromCharCode(...b));

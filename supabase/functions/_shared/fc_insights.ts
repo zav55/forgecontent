@@ -92,12 +92,23 @@ export async function weeklyReport(userId: string) {
   return { pages: pagesOut.length };
 }
 
+// Web Push keys: FC_VAPID_* secrets if set, else a pair generated once and kept in fc_app_keys (service role only).
+export async function vapidKeys(): Promise<{ publicKey: string; privateKey: string }> {
+  const pub = Deno.env.get("FC_VAPID_PUBLIC_KEY"), priv = Deno.env.get("FC_VAPID_PRIVATE_KEY");
+  if (pub && priv) return { publicKey: pub, privateKey: priv };
+  const { data } = await admin.from("fc_app_keys").select("value").eq("key", "vapid").maybeSingle();
+  if (data?.value) return JSON.parse(data.value);
+  const fresh = webpush.generateVAPIDKeys();
+  await admin.from("fc_app_keys").upsert({ key: "vapid", value: JSON.stringify(fresh) }, { onConflict: "key", ignoreDuplicates: true });
+  const { data: kept } = await admin.from("fc_app_keys").select("value").eq("key", "vapid").single();
+  return JSON.parse(kept!.value);
+}
+
 let vapidSet = false;
 // Morning: one notification, "N posts ready — approve?". Dead subscriptions are removed.
 export async function notifyMorning(userId: string) {
-  const pub = Deno.env.get("FC_VAPID_PUBLIC_KEY"), priv = Deno.env.get("FC_VAPID_PRIVATE_KEY");
-  if (!pub || !priv) return { skipped: "no_vapid" };
-  if (!vapidSet) { webpush.setVapidDetails(Deno.env.get("FC_VAPID_SUBJECT") || "mailto:support@example.com", pub, priv); vapidSet = true; }
+  const { publicKey, privateKey } = await vapidKeys();
+  if (!vapidSet) { webpush.setVapidDetails(Deno.env.get("FC_VAPID_SUBJECT") || "mailto:support@forgecontent.app", publicKey, privateKey); vapidSet = true; }
   const date = localParts(await userTz(userId)).date;
   const { count } = await admin.from("fc_posts").select("id", { count: "exact", head: true }).eq("user_id", userId).eq("for_date", date).eq("status", "ready").not("image_url", "is", null);
   if (!count) return { skipped: "nothing_ready" };

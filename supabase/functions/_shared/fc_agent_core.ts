@@ -39,7 +39,8 @@ async function getPage(userId: string, pageId: string): Promise<Row> {
   return data;
 }
 
-export class UserError extends Error {}
+export { UserError } from "./fc_errors.ts";
+import { UserError } from "./fc_errors.ts";
 
 // ───────────────────────── research ─────────────────────────
 

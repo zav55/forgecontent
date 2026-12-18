@@ -1,5 +1,5 @@
 import { sb } from "./supabase";
-import { listIgAccounts, listReferences, type IgAccount, type Page, type Reference } from "./data";
+import { agent, listIgAccounts, listReferences, type IgAccount, type Page, type Reference } from "./data";
 
 export type Health = "good" | "watch" | "bad";
 export type PostStat = { post_id: string; page_id: string; reach: number; likes: number; comments: number; saves: number; shares: number; quote: string; image_url: string | null; posted_at: string | null };
@@ -77,8 +77,9 @@ export async function monthUsage(): Promise<Usage> {
 
 // Morning notification: registers the service worker and saves this device's push subscription.
 export async function enablePush(): Promise<boolean> {
-  const key = import.meta.env.VITE_VAPID_PUBLIC_KEY as string | undefined;
-  if (!key || !("serviceWorker" in navigator) || !("PushManager" in window)) return false;
+  if (!("serviceWorker" in navigator) || !("PushManager" in window)) return false;
+  const key = (import.meta.env.VITE_VAPID_PUBLIC_KEY as string | undefined) || (await agent<{ key: string }>("push_key")).key;
+  if (!key) return false;
   if ((await Notification.requestPermission()) !== "granted") return false;
   const reg = await navigator.serviceWorker.register("/sw.js");
   await navigator.serviceWorker.ready;
